@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from PySide6.QtCore import QSettings
-from PySide6.QtWidgets import QLabel, QPlainTextEdit
+from PySide6.QtWidgets import QComboBox, QLabel, QPlainTextEdit, QTextBrowser
 
 from computational_biomedicine_study_hub.i18n import AppLocale
 from computational_biomedicine_study_hub.integrations import (
@@ -237,3 +237,75 @@ def test_oral_page_rejects_empty_transcript_without_submitting(
     page.evaluate_response()
 
     assert executor.submissions == []
+
+
+def test_exam_draw_preserves_draft_and_uses_english_evaluation(qtbot, tmp_path, monkeypatch):  # type: ignore[no-untyped-def]
+    from computational_biomedicine_study_hub.ui.pages import bmb830_oral_exam_page as oral_page
+
+    evaluator = FakeEvaluator()
+    executor = DeferredExecutor()
+    page = BMB830OralExamPage(
+        None,
+        AppLocale.SPANISH_SPAIN,
+        settings=_settings(tmp_path),
+        evaluator=evaluator,
+        executor=executor,
+    )
+    qtbot.addWidget(page)
+    assert page.current_prompt.prompt_id == "bmb830.exam2026.q01"
+    page.transcript_editor.setPlainText("My first draft")
+
+    def draw(pool):  # type: ignore[no-untyped-def]
+        assert len(pool) == 12
+        assert all(p.prompt_id.startswith("bmb830.exam2026.") for p in pool)
+        return pool[7]
+
+    monkeypatch.setattr(oral_page, "choice", draw)
+    page.draw_exam_question()
+    assert "fuzzifier" in page.current_prompt.question
+    page.transcript_editor.setPlainText(
+        "Membership describes relative affinity, not calibrated probability."
+    )
+    page.evaluate_response()
+    executor.complete_next()
+    assert evaluator.calls[0][3] == AppLocale.ENGLISH
+    page.select_prompt("bmb830.exam2026.q01")
+    assert page.transcript_editor.toPlainText() == "My first draft"
+
+
+def test_all_source_r_exercises_are_readable_and_figures_are_bundled(qtbot, tmp_path):  # type: ignore[no-untyped-def]
+    import json
+    import re
+
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QTextDocument
+
+    from computational_biomedicine_study_hub.content.bmb830 import exam_2026
+
+    page = BMB830OralExamPage(None, AppLocale.ENGLISH, settings=_settings(tmp_path))
+    qtbot.addWidget(page)
+    selector = page.findChild(QComboBox, "bmb830RExerciseSelector")
+    reader = page.findChild(QTextBrowser, "bmb830RExerciseReader")
+    assert selector is not None and reader is not None
+    assert selector.count() == 47
+    assert "read.table" in reader.toPlainText()
+    assert "colSums(is.na(Data))" in reader.toPlainText()
+    selector.setCurrentIndex(46)
+    assert "limma" in reader.toPlainText()
+    assert "eBayes" in reader.toPlainText()
+    assert not reader.openExternalLinks() and not reader.openLinks()
+    resources = Path(exam_2026.__file__).parent / "exercises"
+    catalogue = json.loads((resources / "catalogue.json").read_text())
+    assert catalogue["author"] == "Veit Schwämmle"
+    assert len(catalogue["sha256"]) == 64
+    images = []
+    for exercise in catalogue["exercises"]:
+        html = exercise["html"]
+        assert "<script" not in html and "<a " not in html and "<iframe" not in html
+        images.extend(re.findall(r'<img src="([^"]+)"', html))
+    assert len(images) == 52
+    assert all(
+        (resources / image).read_bytes().startswith(b"\x89PNG\r\n\x1a\n") for image in images
+    )
+    figure = reader.document().resource(QTextDocument.ResourceType.ImageResource, QUrl(images[0]))
+    assert figure is not None and not figure.isNull()

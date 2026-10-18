@@ -15,11 +15,34 @@ from computational_biomedicine_study_hub.learning.bmb830_oral_exam import (
     BMB830OralSnapshotError,
     OralCriterion,
     OralCriterionScore,
+    bmb830_exam_prompt_bank,
     bmb830_oral_prompt_bank,
     parse_oral_evaluation,
 )
 
 NOW = datetime(2026, 8, 4, 12, 0, tzinfo=UTC)
+
+
+def test_exam_bank_matches_supplied_twelve_questions_without_reusing_practice_ids() -> None:
+    from computational_biomedicine_study_hub.content.bmb830.exam_2026 import (
+        EXAM_DATES,
+        EXAM_QUESTIONS,
+        PRESENTATION_MINUTES,
+    )
+
+    prompts = bmb830_exam_prompt_bank()
+    practice = bmb830_oral_prompt_bank(AppLocale.ENGLISH)
+    assert len(prompts) == 12
+    assert [q.number for q in EXAM_QUESTIONS] == list(range(1, 13))
+    assert [p.question for p in prompts] == [q.question for q in EXAM_QUESTIONS]
+    assert not {p.prompt_id for p in prompts} & {p.prompt_id for p in practice}
+    assert "2000 genes" in prompts[2].question
+    assert "200 features at 10 time points" in prompts[3].question
+    assert "four experimental conditions with five biological replicates" in prompts[8].question
+    assert "fuzzifier" in prompts[7].question
+    assert all(p.grading_criteria and p.objective_ids and p.source_basis for p in prompts)
+    assert EXAM_DATES == ("2026-10-19", "2026-10-20", "2026-10-21", "2026-10-30")
+    assert PRESENTATION_MINUTES == (7, 10)
 
 
 def _scores(value: int = 3) -> tuple[OralCriterionScore, ...]:

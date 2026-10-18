@@ -37,9 +37,33 @@ class BMB830OralCopyKey(StrEnum):
     EMPTY = "bmb830_oral.empty"
     ERROR = "bmb830_oral.error"
     NO_OFFICIAL_GRADE = "bmb830_oral.no_official_grade"
+    EXAM_CONDITIONS = "bmb830_oral.exam_conditions"
+    RANDOM_QUESTION = "bmb830_oral.random_question"
+    R_EXERCISES = "bmb830_oral.r_exercises"
+    R_SOURCE = "bmb830_oral.r_source"
 
 
 _COPY: dict[BMB830OralCopyKey, dict[AppLocale, str]] = {
+    BMB830OralCopyKey.EXAM_CONDITIONS: {
+        AppLocale.SPANISH_SPAIN: "Examen según la información facilitada: 19, 20, 21 y 30 de octubre de 2026. Una de las 12 preguntas se asigna aleatoriamente al comenzar. Presentación en inglés de 7–10 minutos, seguida de preguntas del profesor y del examinador externo. Puedes consultar apuntes tras conocer la pregunta; debes guardarlos al comenzar la presentación. Pizarra disponible para dibujos y diagramas. Las preguntas del examen se conservan en inglés; las preguntas adicionales del módulo son práctica complementaria.",
+        AppLocale.ENGLISH: "Exam brief supplied by the learner: 19, 20, 21 and 30 October 2026. One of the 12 questions is assigned randomly at the start. A 7–10 minute presentation in English is followed by questions from the teacher and external examiner. Notes may be consulted after receiving the question, but must be put away when the presentation begins. A blackboard is available for drawings and diagrams. Exam questions remain in English; module questions are supplemental practice.",
+        AppLocale.DANISH_DENMARK: "Eksamensoplysninger fra den studerende: 19., 20., 21. og 30. oktober 2026. Ét af de 12 spørgsmål tildeles tilfældigt ved begyndelsen. Præsentationen varer 7–10 minutter på engelsk og efterfølges af spørgsmål fra underviseren og den eksterne censor. Noter må bruges efter tildeling af spørgsmålet, men skal lægges væk ved præsentationens start. Tavle er til rådighed til tegninger og diagrammer. Eksamensspørgsmålene bevares på engelsk; modulspørgsmålene er supplerende øvelse.",
+    },
+    BMB830OralCopyKey.RANDOM_QUESTION: {
+        AppLocale.SPANISH_SPAIN: "Sortear una de las 12 preguntas del examen",
+        AppLocale.ENGLISH: "Draw one of the 12 exam questions",
+        AppLocale.DANISH_DENMARK: "Træk ét af de 12 eksamensspørgsmål",
+    },
+    BMB830OralCopyKey.R_EXERCISES: {
+        AppLocale.SPANISH_SPAIN: "Ejercicios de R con soluciones explicadas (47)",
+        AppLocale.ENGLISH: "R exercises with explained solutions (47)",
+        AppLocale.DANISH_DENMARK: "R-øvelser med forklarede løsninger (47)",
+    },
+    BMB830OralCopyKey.R_SOURCE: {
+        AppLocale.SPANISH_SPAIN: "ExercisesWithSol.html · Veit Schwämmle. Enunciados, código, resultados, explicaciones y figuras originales en inglés. Lectura sin conexión; el código no se ejecuta aquí. Los resultados son los del documento, no de una ejecución actual. Los archivos de datos y paquetes externos citados no están incluidos. Los criterios del simulador son orientaciones de estudio, no una rúbrica oficial.",
+        AppLocale.ENGLISH: "ExercisesWithSol.html · Veit Schwämmle. Original English questions, code, output, explanations and figures. Offline reading; code is not executed here. Outputs come from the document, not a current run. Referenced external datasets and packages are not bundled. Simulator criteria are study guidance, not an official rubric.",
+        AppLocale.DANISH_DENMARK: "ExercisesWithSol.html · Veit Schwämmle. Originale engelske opgaver, kode, output, forklaringer og figurer. Kan læses offline; koden køres ikke her. Resultaterne stammer fra dokumentet, ikke fra en aktuel kørsel. Eksterne datafiler og pakker er ikke inkluderet. Simulatorens kriterier er studievejledning, ikke en officiel bedømmelsesrubrik.",
+    },
     BMB830OralCopyKey.TAB: {
         AppLocale.SPANISH_SPAIN: "BMB830 · Examen oral",
         AppLocale.ENGLISH: "BMB830 · Oral exam",

@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
+from secrets import choice
 from typing import Protocol
 from uuid import uuid4
 
@@ -25,11 +28,12 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
+    QTextBrowser,
     QVBoxLayout,
     QWidget,
 )
 
-from ...content.bmb830 import LOCALIZED_BUNDLES
+from ...content.bmb830 import LOCALIZED_BUNDLES, exam_2026
 from ...i18n.bmb830_oral_copy import (
     BMB830OralCopyKey,
     bmb830_oral_criterion_text,
@@ -46,6 +50,7 @@ from ...learning.bmb830_oral_exam import (
     BMB830OralPrompt,
     BMB830OralSnapshot,
     OralCriterion,
+    bmb830_exam_prompt_bank,
     bmb830_oral_prompt_bank,
 )
 from ...learning.mentor import (
@@ -169,7 +174,8 @@ class BMB830OralExamPage(QWidget):
         self._locale = locale
         self._settings = settings or QSettings()
         self._progress_store = progress_store
-        self._prompts = bmb830_oral_prompt_bank(locale)
+        self._exam_prompts = bmb830_exam_prompt_bank()
+        self._prompts = self._exam_prompts + bmb830_oral_prompt_bank(locale)
         self._prompt_by_id = {prompt.prompt_id: prompt for prompt in self._prompts}
         self._module_by_id = {
             bundle.materialize(locale).module.module_id: bundle.materialize(locale).module
@@ -215,6 +221,11 @@ class BMB830OralExamPage(QWidget):
         boundary.setWordWrap(True)
         layout.addWidget(boundary)
 
+        conditions = QLabel(self._text(BMB830OralCopyKey.EXAM_CONDITIONS))
+        conditions.setObjectName("bmb830ExamConditions")
+        conditions.setWordWrap(True)
+        layout.addWidget(conditions)
+
         prompt_group = QGroupBox(self._text(BMB830OralCopyKey.PROMPT))
         prompt_layout = QVBoxLayout(prompt_group)
         self._selector = QComboBox()
@@ -222,7 +233,9 @@ class BMB830OralExamPage(QWidget):
         for prompt in self._prompts:
             prompt_number = prompt.prompt_id.rsplit("q", maxsplit=1)[-1]
             self._selector.addItem(
-                f"{prompt.module_title} · Q{prompt_number}",
+                prompt.module_title
+                if prompt in self._exam_prompts
+                else f"{prompt.module_title} · Q{prompt_number}",
                 prompt.prompt_id,
             )
         self._selector.currentIndexChanged.connect(self._prompt_changed)
@@ -238,7 +251,47 @@ class BMB830OralExamPage(QWidget):
         self._next_button.setObjectName("bmb830OralNextButton")
         self._next_button.clicked.connect(self._select_recommended_prompt)
         prompt_layout.addWidget(self._next_button)
+        self._random_button = QPushButton(self._text(BMB830OralCopyKey.RANDOM_QUESTION))
+        self._random_button.setObjectName("bmb830ExamRandomQuestion")
+        self._random_button.clicked.connect(self.draw_exam_question)
+        prompt_layout.addWidget(self._random_button)
         layout.addWidget(prompt_group)
+
+        exercises_group = QGroupBox(self._text(BMB830OralCopyKey.R_EXERCISES))
+        exercises_layout = QVBoxLayout(exercises_group)
+        source = QLabel(self._text(BMB830OralCopyKey.R_SOURCE))
+        source.setWordWrap(True)
+        exercises_layout.addWidget(source)
+        resources = Path(exam_2026.__file__).parent / "exercises"
+        catalogue = json.loads((resources / "catalogue.json").read_text(encoding="utf-8"))
+        self._exercises = catalogue["exercises"]
+        self._exercise_selector = QComboBox()
+        self._exercise_selector.setObjectName("bmb830RExerciseSelector")
+        chapters = (
+            "R Basics",
+            "More advanced R",
+            "Distributions",
+            "Data modeling",
+            "Statistical testing",
+            "Pattern recognition",
+            "Quantitative Omics",
+        )
+        for exercise in self._exercises:
+            number = exercise["number"]
+            chapter = chapters[int(number.split(".")[0]) - 1]
+            self._exercise_selector.addItem(f"{number} · {chapter}")
+        exercises_layout.addWidget(self._exercise_selector)
+        self._exercise_reader = QTextBrowser()
+        self._exercise_reader.setObjectName("bmb830RExerciseReader")
+        self._exercise_reader.setSearchPaths([str(resources)])
+        self._exercise_reader.setOpenExternalLinks(False)
+        self._exercise_reader.setOpenLinks(False)
+        self._exercise_reader.setMinimumHeight(360)
+        self._exercise_reader.setMaximumHeight(550)
+        self._exercise_selector.currentIndexChanged.connect(self._show_exercise)
+        exercises_layout.addWidget(self._exercise_reader)
+        self._show_exercise(0)
+        layout.addWidget(exercises_group)
 
         answer_group = QGroupBox(self._text(BMB830OralCopyKey.TRANSCRIPT))
         answer_layout = QVBoxLayout(answer_group)
@@ -402,7 +455,7 @@ class BMB830OralExamPage(QWidget):
                 prompt=prompt,
                 transcript=transcript,
                 authoritative_context=context,
-                locale=self._locale,
+                locale=AppLocale.ENGLISH if prompt in self._exam_prompts else self._locale,
                 previous_follow_up=previous_follow_up,
             ),
             self._accept_evaluation,
@@ -420,6 +473,17 @@ class BMB830OralExamPage(QWidget):
         self._request_serial += 1
         self._set_busy(False)
         self._status.hide()
+
+    @Slot()
+    def draw_exam_question(self) -> None:
+        """Draw only from the twelve supplied questions, preserving existing drafts."""
+        if self._active_request_id is None:
+            self.select_prompt(choice(self._exam_prompts).prompt_id)
+
+    @Slot(int)
+    def _show_exercise(self, index: int) -> None:
+        if 0 <= index < len(self._exercises):
+            self._exercise_reader.setHtml(self._exercises[index]["html"])
 
     @Slot(int)
     def _prompt_changed(self, _index: int) -> None:
@@ -629,6 +693,7 @@ class BMB830OralExamPage(QWidget):
     def _set_busy(self, busy: bool) -> None:
         self._evaluate_button.setEnabled(not busy)
         self._next_button.setEnabled(not busy)
+        self._random_button.setEnabled(not busy)
         self._selector.setEnabled(not busy)
         self._transcript.setReadOnly(busy)
 

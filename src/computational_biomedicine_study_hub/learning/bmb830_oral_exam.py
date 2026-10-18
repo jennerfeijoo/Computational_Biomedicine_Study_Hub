@@ -1,6 +1,7 @@
 """Grounded BMB830 oral-exam practice and provisional model evaluation.
 
-The simulator uses authored BMB830 Socratic questions and grading criteria. Ollama
+The simulator uses authored BMB830 Socratic questions and the supplied 2026 exam
+brief with preparation criteria. Ollama
 feedback remains formative: it is persisted as mentor evidence, but it never changes
 objective mastery or represents an official SDU grade.
 """
@@ -15,6 +16,7 @@ from statistics import mean
 from typing import cast
 
 from ..content.bmb830 import LOCALIZED_BUNDLES
+from ..content.bmb830.exam_2026 import EXAM_QUESTIONS
 from ..i18n.locales import AppLocale
 from ..integrations.ollama import JsonObject
 from ..learning.mentor import MentorObservation
@@ -391,6 +393,31 @@ class BMB830OralSnapshot:
             raise BMB830OralSnapshotError("BMB830 oral snapshot metadata is malformed.") from exc
 
 
+def bmb830_exam_prompt_bank() -> tuple[BMB830OralPrompt, ...]:
+    """Return the twelve supplied English exam questions, with study criteria.
+
+    Keep separate IDs from supplemental practice so prior attempts stay valid.
+    """
+    prompts = []
+    for question in EXAM_QUESTIONS:
+        module = LOCALIZED_BUNDLES[question.module_number - 1].materialize(AppLocale.ENGLISH).module
+        prompts.append(
+            BMB830OralPrompt(
+                prompt_id=f"bmb830.exam2026.q{question.number:02d}",
+                module_id=module.module_id,
+                module_title=f"{question.number}. {question.title}",
+                question=question.question,
+                objective_ids=tuple(item.objective_id for item in module.objectives),
+                grading_criteria=question.study_criteria,
+                source_basis=(
+                    "Exam brief transcribed from the learner's message; original exam document not attached.",
+                    "Criteria are authored preparation guidance, not an official marking rubric.",
+                ),
+            )
+        )
+    return tuple(prompts)
+
+
 def bmb830_oral_prompt_bank(locale: AppLocale) -> tuple[BMB830OralPrompt, ...]:
     """Materialize stable prompts from localized authored Socratic questions."""
 
@@ -516,6 +543,7 @@ __all__ = [
     "BMB830OralSnapshotError",
     "OralCriterion",
     "OralCriterionScore",
+    "bmb830_exam_prompt_bank",
     "bmb830_oral_prompt_bank",
     "parse_oral_evaluation",
 ]
