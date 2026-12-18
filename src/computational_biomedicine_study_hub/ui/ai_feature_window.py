@@ -5,9 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QSettings
+from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QWidget
 
 from ..storage import AILearningStore, SQLiteProgressStore
+from .assessment_registry import AssessmentRegistration
 from .main_window import MainWindow as BaseMainWindow
 from .pages.ai_study_pages import FlashcardsPage
 from .pages.smart_assessments_page import SmartAssessmentsPage
@@ -31,20 +33,37 @@ class MainWindow(BaseMainWindow):
             self._ai_learning_store = AILearningStore(database)
         super().__init__(parent, settings=settings, progress_store=progress_store)
 
+    def _assessment_registrations(self) -> tuple[AssessmentRegistration, ...]:
+        courses = super()._assessment_registrations()
+        store = self._ai_learning_store
+        if store is None:
+            return courses
+        return (
+            *courses,
+            AssessmentRegistration(
+                assessment_id="mixed",
+                course_code="MIXED",
+                order=50,
+                title_factory=SmartAssessmentsPage.tab_title,
+                page_factory=lambda progress, locale, settings: SmartAssessmentsPage(
+                    store, locale, settings
+                ),
+            ),
+        )
+
     def _register_pages(self) -> None:
         """Reuse the base shell and replace the affected routes with real AI pages."""
 
         super()._register_pages()
         if self._ai_learning_store is None:
             return
+        mixed = self._pages[RouteId.ASSESSMENTS.value].findChild(SmartAssessmentsPage)
+        if mixed is not None:
+            mixed.bank_answered.connect(self._record_item)
         locale = self.current_locale
         self._replace_page(
             RouteId.FLASHCARDS.value,
-            FlashcardsPage(self._ai_learning_store, locale),
-        )
-        self._replace_page(
-            RouteId.ASSESSMENTS.value,
-            SmartAssessmentsPage(self._ai_learning_store, locale, self._ai_settings),
+            FlashcardsPage(self._ai_learning_store, locale, settings=self._ai_settings),
         )
 
     def _replace_page(self, route: str, page: QWidget) -> None:
@@ -63,11 +82,11 @@ class MainWindow(BaseMainWindow):
         self._pages[route] = page
         self._stack.insertWidget(index, page)
 
-    def closeEvent(self, event) -> None:  # noqa: N802
+    def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
+        super().closeEvent(event)
         if self._ai_learning_store is not None:
             self._ai_learning_store.close()
             self._ai_learning_store = None
-        super().closeEvent(event)
 
 
 __all__ = ["MainWindow"]

@@ -35,11 +35,10 @@ SPANISH_CATALOG: Catalog = {
     MessageKey.PAGE_SETTINGS_SUBTITLE: "Preferencias de la aplicación e integraciones locales.",
     MessageKey.HOME_HEADING: "Asignaturas del primer semestre",
     MessageKey.HOME_DESCRIPTION: (
-        "Selecciona una asignatura para entrar en su espacio independiente. "
-        "Cada curso puede utilizar una estructura de aprendizaje diferente."
+        "Continúa donde lo dejaste o abre la evaluación del curso. Cada pregunta del banco cuenta una sola vez."
     ),
     MessageKey.COURSE_METADATA: "Semestre {semester} · {ects} ECTS",
-    MessageKey.COURSE_OPEN: "Abrir asignatura",
+    MessageKey.COURSE_OPEN: "Estudiar",
     MessageKey.SETTINGS_LANGUAGE_GROUP: "Idioma",
     MessageKey.SETTINGS_LANGUAGE_LABEL: "Idioma de la aplicación:",
     MessageKey.SETTINGS_LANGUAGE_HELP: (
@@ -120,11 +119,10 @@ ENGLISH_CATALOG: Catalog = {
     MessageKey.PAGE_SETTINGS_SUBTITLE: "Application preferences and local integrations.",
     MessageKey.HOME_HEADING: "First-semester courses",
     MessageKey.HOME_DESCRIPTION: (
-        "Select a course to enter its dedicated study space. "
-        "Each course may use a different learning structure."
+        "Resume a course or open its assessment. Each bank question counts once."
     ),
     MessageKey.COURSE_METADATA: "Semester {semester} · {ects} ECTS",
-    MessageKey.COURSE_OPEN: "Open course",
+    MessageKey.COURSE_OPEN: "Study",
     MessageKey.SETTINGS_LANGUAGE_GROUP: "Language",
     MessageKey.SETTINGS_LANGUAGE_LABEL: "Application language:",
     MessageKey.SETTINGS_LANGUAGE_HELP: (
@@ -205,11 +203,10 @@ DANISH_CATALOG: Catalog = {
     MessageKey.PAGE_SETTINGS_SUBTITLE: "Programindstillinger og lokale integrationer.",
     MessageKey.HOME_HEADING: "Kurser på første semester",
     MessageKey.HOME_DESCRIPTION: (
-        "Vælg et kursus for at åbne dets selvstændige studieområde. "
-        "Hvert kursus kan anvende en forskellig læringsstruktur."
+        "Fortsæt kurset eller åbn evalueringen. Hvert spørgsmål fra banken tæller én gang."
     ),
     MessageKey.COURSE_METADATA: "Semester {semester} · {ects} ECTS",
-    MessageKey.COURSE_OPEN: "Åbn kursus",
+    MessageKey.COURSE_OPEN: "Studér",
     MessageKey.SETTINGS_LANGUAGE_GROUP: "Sprog",
     MessageKey.SETTINGS_LANGUAGE_LABEL: "Programsprog:",
     MessageKey.SETTINGS_LANGUAGE_HELP: (

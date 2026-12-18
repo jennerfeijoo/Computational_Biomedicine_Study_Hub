@@ -204,7 +204,10 @@ def test_oral_page_balances_prompt_coverage_and_preserves_drafts(
         page.transcript_editor.setPlainText("Persistent draft")
         page.persist()
         page._select_recommended_prompt()  # noqa: SLF001 - integration-level navigation
-        assert page.current_prompt.prompt_id == first_prompt
+        assert page.current_prompt.prompt_id == "bmb830.exam2026.q02"
+        page._select_recommended_prompt()
+        assert page.current_prompt.prompt_id == "bmb830.exam2026.q03"
+        assert not page.transcript_editor.toPlainText()
 
         restored = BMB830OralExamPage(
             progress,
@@ -295,7 +298,7 @@ def test_all_source_r_exercises_are_readable_and_figures_are_bundled(qtbot, tmp_
     assert "eBayes" in reader.toPlainText()
     assert not reader.openExternalLinks() and not reader.openLinks()
     resources = Path(exam_2026.__file__).parent / "exercises"
-    catalogue = json.loads((resources / "catalogue.json").read_text())
+    catalogue = json.loads((resources / "catalogue.json").read_text(encoding="utf-8"))
     assert catalogue["author"] == "Veit Schwämmle"
     assert len(catalogue["sha256"]) == 64
     images = []

@@ -28,6 +28,7 @@ class PageHeader(QWidget):
         super().__init__(parent)
         self._title = QLabel()
         self._title.setObjectName("pageTitle")
+        self._title.setWordWrap(True)
         self._subtitle = QLabel()
         self._subtitle.setObjectName("pageSubtitle")
         self._subtitle.setWordWrap(True)

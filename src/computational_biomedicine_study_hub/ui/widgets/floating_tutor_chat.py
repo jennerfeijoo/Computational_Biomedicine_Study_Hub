@@ -13,6 +13,7 @@ from PySide6.QtCore import (
     QPoint,
     QRunnable,
     QSettings,
+    QSize,
     Qt,
     QThreadPool,
     Signal,
@@ -28,6 +29,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QPlainTextEdit,
     QPushButton,
+    QSizeGrip,
     QTextBrowser,
     QTextEdit,
     QVBoxLayout,
@@ -231,6 +233,39 @@ class QtTutorChatExecutor:
         del request_id
 
 
+class _TutorResizeGrip(QSizeGrip):
+    """Resize the floating tutor panel itself rather than the application window."""
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self._panel = parent
+        self.setCursor(Qt.CursorShape.SizeFDiagCursor)
+        self._start_global: QPoint | None = None
+        self._start_size: QSize | None = None
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._start_global = event.globalPosition().toPoint()
+            self._start_size = self._panel.size()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if self._start_global is None or self._start_size is None:
+            return
+        delta = event.globalPosition().toPoint() - self._start_global
+        self._panel.resize(
+            self._start_size.width() + delta.x(), self._start_size.height() + delta.y()
+        )
+        event.accept()
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        self._start_global = None
+        self._start_size = None
+        event.accept()
+
+
 class FloatingTutorChat(QFrame):
     """Maintain one movable persistent mentor conversation across application pages."""
 
@@ -252,9 +287,9 @@ class FloatingTutorChat(QFrame):
         self.setObjectName("floatingTutorChat")
         self.setProperty("cardRole", "surface")
         self.setFrameShape(QFrame.Shape.StyledPanel)
-        self.setFixedWidth(460)
-        self.setMinimumHeight(190)
-        self.setMaximumHeight(680)
+        self.setMinimumSize(420, 300)
+        self.setMaximumSize(960, 900)
+        self.resize(460, 640)
 
         self._settings = settings
         self._locale = locale
@@ -323,6 +358,7 @@ class FloatingTutorChat(QFrame):
         self._context.setProperty("semanticTone", "muted")
         self._context.setWordWrap(True)
         body_layout.addWidget(self._context)
+        self._context.hide()
 
         mode_row = QHBoxLayout()
         self._mode_label = QLabel()
@@ -337,7 +373,7 @@ class FloatingTutorChat(QFrame):
         self._transcript = QTextBrowser()
         self._transcript.setObjectName("floatingTutorTranscript")
         self._transcript.setOpenExternalLinks(False)
-        self._transcript.setMinimumHeight(210)
+        self._transcript.setMinimumHeight(110)
         self._transcript.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
         self._transcript.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         self._transcript.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
@@ -391,6 +427,9 @@ class FloatingTutorChat(QFrame):
         self._send_button.setProperty("buttonRole", "primary")
         self._send_button.clicked.connect(self.send_question)
         actions.addWidget(self._send_button)
+        self._resize_grip = _TutorResizeGrip(self)
+        self._resize_grip.setFixedSize(18, 18)
+        actions.addWidget(self._resize_grip)
         body_layout.addLayout(actions)
 
         root.addWidget(self._body, 1)
@@ -522,7 +561,13 @@ class FloatingTutorChat(QFrame):
     def toggle_minimized(self) -> None:
         self._minimized = not self._minimized
         self._body.setVisible(not self._minimized)
-        self.setFixedHeight(54 if self._minimized else 660)
+        if self._minimized:
+            self._expanded_height = self.height()
+            self.setFixedHeight(54)
+        else:
+            self.setMaximumHeight(900)
+            self.setMinimumHeight(300)
+            self.resize(self.width(), self._expanded_height)
         self.clamp_to_host()
         self._update_minimize_copy()
         self.raise_()
@@ -867,19 +912,28 @@ def position_floating_tutor(
     """Anchor a new panel, then preserve and constrain any learner-selected position."""
 
     margin = 18
-    launcher.adjustSize()
-    launcher.move(
-        max(margin, host.width() - launcher.width() - margin),
-        max(margin, host.height() - launcher.height() - margin),
-    )
-    panel_height = 54 if panel.is_minimized else min(660, host.height() - 90)
-    panel.setFixedHeight(max(54, panel_height))
+    floating = launcher.parentWidget() is host
+    if floating:
+        launcher.adjustSize()
+        launcher.move(
+            max(margin, host.width() - launcher.width() - margin),
+            max(margin, host.height() - launcher.height() - margin),
+        )
+    panel.setMaximumWidth(max(420, min(960, host.width() - 2 * margin)))
+    if not panel.is_minimized:
+        panel.setMaximumHeight(max(300, min(900, host.height() - 90)))
     if panel.has_custom_position:
         panel.clamp_to_host()
     else:
         panel.move(
             max(margin, host.width() - panel.width() - margin),
-            max(margin, host.height() - panel.height() - launcher.height() - margin * 2),
+            max(
+                margin,
+                host.height()
+                - panel.height()
+                - (launcher.height() + margin if floating else 0)
+                - margin,
+            ),
         )
     launcher.raise_()
     if panel.isVisible():

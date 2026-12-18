@@ -15,6 +15,7 @@ class OmicsModality(StrEnum):
     """Supported real-data modalities in the first-semester cumulative workflow."""
 
     BULK_RNA_SEQ = "bulk_rna_seq"
+    TMT_PROTEOMICS = "tmt_proteomics"
     LFQ_PROTEOMICS = "lfq_proteomics"
 
 
@@ -97,7 +98,7 @@ PUBLIC_OMICS_SOURCES: tuple[PublicOmicsSource, ...] = (
         scientific_boundary=(
             "This public series is suitable for teaching experimental design, count-matrix handling, "
             "QC, normalization, differential modelling and biological interpretation. The learner must "
-            "preserve the original accession metadata and must not infer clinical conclusions from a cell-line experiment."
+            "retain local sample annotations and reconcile cell line and knockdown labels with the series summary before defining contrasts. Cell-line results do not establish clinical effects."
         ),
     ),
     PublicOmicsSource(
@@ -117,17 +118,17 @@ PUBLIC_OMICS_SOURCES: tuple[PublicOmicsSource, ...] = (
         scientific_boundary=(
             "This is an integration-scale resource for teaching feature selection, covariate handling, "
             "batch/cohort effects, multivariate exploration and reproducible filtering. Cohort composition, "
-            "normalization and data release must be recorded before interpretation."
+            "normalization and data release must be recorded locally before interpretation. Check whether values are transformed before choosing a count model."
         ),
     ),
     PublicOmicsSource(
         source_id="proteomexchange.pxd000001",
-        title="ProteomeXchange reference project used by the rpx documentation",
-        modality=OmicsModality.LFQ_PROTEOMICS,
+        title="TMT spike-in experiment for reporter-ion quantification",
+        modality=OmicsModality.TMT_PROTEOMICS,
         provider="ProteomeXchange through a repository-specific client such as rpx",
         access_identifier="PXD000001",
         landing_page="https://proteomecentral.proteomexchange.org/cgi/GetDataset?ID=PXD000001",
-        expected_sample_unit="one mass-spectrometry run or biological sample declared by the project metadata",
+        expected_sample_unit="one reporter channel within a documented TMT multiplex and run",
         required_local_artifacts=(
             "project_metadata_snapshot",
             "selected_quantification_files",
@@ -137,8 +138,8 @@ PUBLIC_OMICS_SOURCES: tuple[PublicOmicsSource, ...] = (
             "dataset_card.md",
         ),
         scientific_boundary=(
-            "ProteomeXchange projects may contain raw, identification, and processed files with "
-            "different analytical units. The learner must select and document a coherent quantification "
+            "This TMT spike-in study uses labelled channels. Distinguish spectra, peptides and proteins with "
+            "different analytical units. Record channel assignments and a coherent quantification "
             "level, verify sample identities, and retain exact local files; the accession alone is not an analysis."
         ),
     ),

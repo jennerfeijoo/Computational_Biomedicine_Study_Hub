@@ -2,33 +2,35 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from datetime import UTC, datetime
-from pathlib import Path
 from secrets import choice
 from typing import Protocol
 from uuid import uuid4
 
 from PySide6.QtCore import (
+    QElapsedTimer,
     QObject,
     QRunnable,
     QSettings,
     Qt,
     QThreadPool,
+    QTimer,
     Signal,
     Slot,
 )
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QFrame,
     QGridLayout,
     QGroupBox,
+    QHBoxLayout,
     QLabel,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
-    QTextBrowser,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -64,6 +66,7 @@ from ...storage import (
     MentorJournalStore,
     SQLiteProgressStore,
 )
+from .bmb830_exercises import ExerciseReader
 
 OralTask = Callable[[], BMB830OralEvaluationResult]
 OralSuccessCallback = Callable[[int, BMB830OralEvaluationResult], None]
@@ -192,7 +195,7 @@ class BMB830OralExamPage(QWidget):
         self._snapshot = loaded or BMB830OralSnapshot.empty(initial_prompt_id)
         if self._snapshot.active_prompt_id not in self._prompt_by_id:
             self._snapshot = self._snapshot.with_active_prompt(initial_prompt_id)
-        self._evaluator = evaluator or self._build_evaluator()
+        self._evaluator = evaluator
         self._executor = executor or QtOralEvaluationExecutor()
         self._request_serial = 0
         self._active_request_id: int | None = None
@@ -224,12 +227,21 @@ class BMB830OralExamPage(QWidget):
         conditions = QLabel(self._text(BMB830OralCopyKey.EXAM_CONDITIONS))
         conditions.setObjectName("bmb830ExamConditions")
         conditions.setWordWrap(True)
+        conditions.hide()
+        brief = QCheckBox(
+            self._local("Ver condiciones del examen", "Show exam conditions", "Vis eksamensvilkår")
+        )
+        brief.toggled.connect(conditions.setVisible)
+        layout.addWidget(brief)
         layout.addWidget(conditions)
 
         prompt_group = QGroupBox(self._text(BMB830OralCopyKey.PROMPT))
         prompt_layout = QVBoxLayout(prompt_group)
         self._selector = QComboBox()
         self._selector.setObjectName("bmb830OralPromptSelector")
+        self._selector.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
         for prompt in self._prompts:
             prompt_number = prompt.prompt_id.rsplit("q", maxsplit=1)[-1]
             self._selector.addItem(
@@ -253,45 +265,37 @@ class BMB830OralExamPage(QWidget):
         prompt_layout.addWidget(self._next_button)
         self._random_button = QPushButton(self._text(BMB830OralCopyKey.RANDOM_QUESTION))
         self._random_button.setObjectName("bmb830ExamRandomQuestion")
+        self._next_button.setProperty("buttonRole", "secondary")
+        self._random_button.setProperty("buttonRole", "primary")
         self._random_button.clicked.connect(self.draw_exam_question)
         prompt_layout.addWidget(self._random_button)
         layout.addWidget(prompt_group)
 
-        exercises_group = QGroupBox(self._text(BMB830OralCopyKey.R_EXERCISES))
-        exercises_layout = QVBoxLayout(exercises_group)
-        source = QLabel(self._text(BMB830OralCopyKey.R_SOURCE))
-        source.setWordWrap(True)
-        exercises_layout.addWidget(source)
-        resources = Path(exam_2026.__file__).parent / "exercises"
-        catalogue = json.loads((resources / "catalogue.json").read_text(encoding="utf-8"))
-        self._exercises = catalogue["exercises"]
-        self._exercise_selector = QComboBox()
-        self._exercise_selector.setObjectName("bmb830RExerciseSelector")
-        chapters = (
-            "R Basics",
-            "More advanced R",
-            "Distributions",
-            "Data modeling",
-            "Statistical testing",
-            "Pattern recognition",
-            "Quantitative Omics",
+        timer_row = QHBoxLayout()
+        self._clock = QElapsedTimer()
+        self._timer = QTimer(self)
+        self._timer.setInterval(250)
+        self._timer.timeout.connect(self._tick)
+        self._elapsed = QLabel()
+        self._elapsed.setObjectName("oralElapsed")
+        self._start_timer = QPushButton()
+        self._start_timer.setProperty("buttonRole", "secondary")
+        self._start_timer.clicked.connect(self._toggle_timer)
+        timer_row.addWidget(self._elapsed, 1)
+        timer_row.addWidget(self._start_timer)
+        prompt_layout.addLayout(timer_row)
+        self._reveal = QCheckBox(
+            self._local("Ver guía de respuesta", "Show answer guide", "Vis svarvejledning")
         )
-        for exercise in self._exercises:
-            number = exercise["number"]
-            chapter = chapters[int(number.split(".")[0]) - 1]
-            self._exercise_selector.addItem(f"{number} · {chapter}")
-        exercises_layout.addWidget(self._exercise_selector)
-        self._exercise_reader = QTextBrowser()
-        self._exercise_reader.setObjectName("bmb830RExerciseReader")
-        self._exercise_reader.setSearchPaths([str(resources)])
-        self._exercise_reader.setOpenExternalLinks(False)
-        self._exercise_reader.setOpenLinks(False)
-        self._exercise_reader.setMinimumHeight(360)
-        self._exercise_reader.setMaximumHeight(550)
-        self._exercise_selector.currentIndexChanged.connect(self._show_exercise)
-        exercises_layout.addWidget(self._exercise_reader)
-        self._show_exercise(0)
-        layout.addWidget(exercises_group)
+        self._reveal.setObjectName("oralGuideToggle")
+        self._criteria = QLabel()
+        self._criteria.setWordWrap(True)
+        self._criteria.setTextFormat(Qt.TextFormat.PlainText)
+        self._criteria.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self._criteria.setObjectName("oralGuide")
+        self._reveal.toggled.connect(self._criteria.setVisible)
+        prompt_layout.addWidget(self._reveal)
+        prompt_layout.addWidget(self._criteria)
 
         answer_group = QGroupBox(self._text(BMB830OralCopyKey.TRANSCRIPT))
         answer_layout = QVBoxLayout(answer_group)
@@ -394,7 +398,19 @@ class BMB830OralExamPage(QWidget):
         layout.addStretch(1)
 
         scroll.setWidget(body)
-        root.addWidget(scroll)
+        self._modes = QTabWidget()
+        self._modes.setDocumentMode(True)
+        self._modes.setObjectName("bmb830Modes")
+        self._modes.addTab(scroll, self._local("Examen oral", "Oral exam", "Mundtlig eksamen"))
+        self._exercises = ExerciseReader(locale, self._settings)
+        self._modes.addTab(
+            self._exercises, self._local("R · 47 ejercicios", "R · 47 exercises", "R · 47 øvelser")
+        )
+        self._modes.setTabToolTip(1, self._text(BMB830OralCopyKey.R_SOURCE))
+        if self._settings.value("assessment/bmb830/mode") == "r":
+            self._modes.setCurrentIndex(1)
+        self._modes.currentChanged.connect(self._mode_changed)
+        root.addWidget(self._modes)
         self.select_prompt(self._snapshot.active_prompt_id)
 
     @property
@@ -414,8 +430,10 @@ class BMB830OralExamPage(QWidget):
         index = self._selector.findData(prompt_id)
         if index < 0:
             return False
-        self._selector.setCurrentIndex(index)
-        self._load_prompt(prompt_id)
+        if index == self._selector.currentIndex():
+            self._load_prompt(prompt_id)
+        else:
+            self._selector.setCurrentIndex(index)
         return True
 
     @Slot()
@@ -449,9 +467,10 @@ class BMB830OralExamPage(QWidget):
         self._pending_prompt = prompt
         self._set_busy(True)
         self._show_status(self._text(BMB830OralCopyKey.THINKING), "pending")
+        evaluator = self._evaluator or self._build_evaluator()
         self._executor.submit(
             request_id,
-            lambda: self._evaluator.evaluate(
+            lambda: evaluator.evaluate(
                 prompt=prompt,
                 transcript=transcript,
                 authoritative_context=context,
@@ -480,10 +499,46 @@ class BMB830OralExamPage(QWidget):
         if self._active_request_id is None:
             self.select_prompt(choice(self._exam_prompts).prompt_id)
 
-    @Slot(int)
-    def _show_exercise(self, index: int) -> None:
-        if 0 <= index < len(self._exercises):
-            self._exercise_reader.setHtml(self._exercises[index]["html"])
+    def _local(self, es: str, en: str, da: str) -> str:
+        return {AppLocale.SPANISH_SPAIN: es, AppLocale.ENGLISH: en, AppLocale.DANISH_DENMARK: da}[
+            self._locale
+        ]
+
+    def _mode_changed(self, index: int) -> None:
+        self._settings.setValue("assessment/bmb830/mode", "r" if index == 1 else "oral")
+
+    def mentor_context(self) -> str:
+        if self._modes.currentIndex() == 1:
+            return self._exercises.mentor_context()
+        return self.current_prompt.question + "\n" + "\n".join(self.current_prompt.grading_criteria)
+
+    def _reset_timer(self) -> None:
+        self._timer.stop()
+        self._elapsed.setText("00:00   ·   7–10 min")
+        self._start_timer.setText(
+            self._local("Iniciar cronómetro", "Start timer", "Start tidtagning")
+        )
+
+    def _toggle_timer(self) -> None:
+        if self._timer.isActive():
+            self._timer.stop()
+            self._start_timer.setText(self._local("Volver a empezar", "Restart", "Start forfra"))
+        else:
+            self._reveal.setChecked(False)
+            self._clock.start()
+            self._timer.start()
+            self._tick()
+            self._start_timer.setText(self._local("Detener", "Stop", "Stop"))
+
+    def _tick(self) -> None:
+        seconds = self._clock.elapsed() // 1000
+        low, high = exam_2026.PRESENTATION_MINUTES
+        hint = f"{low}–{high} min"
+        if seconds >= high * 60:
+            hint = self._local("Tiempo cumplido", "Time reached", "Tiden er gået")
+        elif seconds >= low * 60:
+            hint = self._local("Concluye tu respuesta", "Wrap up", "Afrund dit svar")
+        self._elapsed.setText(f"{seconds // 60:02d}:{seconds % 60:02d}   ·   {hint}")
 
     @Slot(int)
     def _prompt_changed(self, _index: int) -> None:
@@ -493,13 +548,22 @@ class BMB830OralExamPage(QWidget):
 
     @Slot()
     def _select_recommended_prompt(self) -> None:
-        prompt = self._snapshot.recommended_prompt(self._prompts)
+        # Break coverage ties in reading order, including when practising without AI.
+        index = self._prompts.index(self.current_prompt)
+        prompt = self._snapshot.recommended_prompt(
+            self._prompts[index + 1 :] + self._prompts[:index]
+        )
         self.select_prompt(prompt.prompt_id)
 
     def _load_prompt(self, prompt_id: str) -> None:
         prompt = self._prompt_by_id[prompt_id]
         self._snapshot = self._snapshot.with_active_prompt(prompt_id)
         self._question.setText(prompt.question)
+        self._reveal.setChecked(False)
+        self._criteria.hide()
+        self._criteria.setText("\n\n".join("• " + line for line in prompt.grading_criteria))
+        self._status.hide()
+        self._reset_timer()
         self._transcript.blockSignals(True)
         self._transcript.setPlainText(str(self._settings.value(self._draft_key(prompt_id), "")))
         self._transcript.blockSignals(False)

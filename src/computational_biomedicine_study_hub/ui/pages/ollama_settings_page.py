@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QObject, QSettings, QThread, Signal, Slot
+from PySide6.QtCore import QObject, QRunnable, QSettings, QThreadPool, Signal, Slot
 from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import (
     QComboBox,
@@ -32,16 +32,21 @@ from ..widgets.appearance_selector import AppearanceSelector
 ClientFactory = Callable[[OllamaConfig], OllamaClient]
 
 
-class OllamaProbeWorker(QObject):
-    """Run the local connection probe outside the GUI thread."""
+class _ProbeSignals(QObject):
+    """Deliver probe results to the current settings page."""
 
     succeeded = Signal(str, object)
     failed = Signal(str)
     finished = Signal()
 
+
+class OllamaProbeWorker(QRunnable):
+    """Allow a page to be closed or translated while a probe is still running."""
+
     def __init__(self, client: OllamaClient) -> None:
         super().__init__()
         self._client = client
+        self.signals = _ProbeSignals()
 
     @Slot()
     def run(self) -> None:
@@ -50,11 +55,11 @@ class OllamaProbeWorker(QObject):
             version = self._client.get_version()
             models = self._client.list_models()
         except (OllamaConnectionError, OllamaProtocolError) as exc:
-            self.failed.emit(str(exc))
+            self.signals.failed.emit(str(exc))
         else:
-            self.succeeded.emit(version, models)
+            self.signals.succeeded.emit(version, models)
         finally:
-            self.finished.emit()
+            self.signals.finished.emit()
 
 
 class OllamaSettingsPage(QWidget):
@@ -80,7 +85,6 @@ class OllamaSettingsPage(QWidget):
         self._client_factory = client_factory or OllamaClient
         self._locale = locale
         self._theme_controller = theme_controller or ThemeController(self._settings, self)
-        self._probe_thread: QThread | None = None
         self._probe_worker: OllamaProbeWorker | None = None
         self._auto_probe_enabled = auto_probe
         self._auto_probe_started = False
@@ -135,7 +139,11 @@ class OllamaSettingsPage(QWidget):
             ui_text(
                 locale,
                 UiCopyKey.OLLAMA_EXPLANATION,
-                model="el modelo local seleccionado",
+                model={
+                    AppLocale.SPANISH_SPAIN: "el modelo local seleccionado",
+                    AppLocale.ENGLISH: "the selected local model",
+                    AppLocale.DANISH_DENMARK: "den valgte lokale model",
+                }[locale],
             )
         )
         explanation.setObjectName("settingsExplanation")
@@ -180,25 +188,16 @@ class OllamaSettingsPage(QWidget):
     @Slot()
     def start_probe(self) -> None:
         """Validate Ollama and discover models without freezing the interface."""
-        if self._probe_thread is not None and self._probe_thread.isRunning():
+        if self._probe_worker is not None:
             return
 
         config = OllamaConfig(base_url=self.base_url)
         client = self._client_factory(config)
 
-        thread = QThread(self)
         worker = OllamaProbeWorker(client)
-        worker.moveToThread(thread)
-
-        thread.started.connect(worker.run)
-        worker.succeeded.connect(self.apply_probe_success)
-        worker.failed.connect(self.apply_probe_failure)
-        worker.finished.connect(thread.quit)
-        worker.finished.connect(worker.deleteLater)
-        thread.finished.connect(thread.deleteLater)
-        thread.finished.connect(self._probe_finished)
-
-        self._probe_thread = thread
+        worker.signals.succeeded.connect(self.apply_probe_success)
+        worker.signals.failed.connect(self.apply_probe_failure)
+        worker.signals.finished.connect(self._probe_finished)
         self._probe_worker = worker
         self._probe_button.setEnabled(False)
         self._save_button.setEnabled(False)
@@ -207,7 +206,7 @@ class OllamaSettingsPage(QWidget):
         self._version.setText("—")
         self._status.setText(ui_text(self._locale, UiCopyKey.OLLAMA_CONNECTING))
         self._set_status_state("pending")
-        thread.start()
+        QThreadPool.globalInstance().start(worker)
 
     @Slot(str, object)
     def apply_probe_success(self, version: str, models_payload: object) -> None:
@@ -272,7 +271,6 @@ class OllamaSettingsPage(QWidget):
     @Slot()
     def _probe_finished(self) -> None:
         self._probe_button.setEnabled(True)
-        self._probe_thread = None
         self._probe_worker = None
 
     def _persist_current_preferences(self) -> None:
@@ -286,7 +284,7 @@ class OllamaSettingsPage(QWidget):
         value = str(
             self._settings.value(
                 self.BASE_URL_KEY,
-                OllamaConfig().normalized_base_url(),
+                "http://127.0.0.1:11434/api",
             )
         )
         return OllamaConfig(base_url=value).normalized_base_url()

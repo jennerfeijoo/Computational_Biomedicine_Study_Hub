@@ -5,13 +5,14 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
     QLabel,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -121,14 +122,15 @@ class NavigationSidebar(QWidget):
     ) -> None:
         super().__init__(parent)
         self.setObjectName("navigationSidebar")
-        self.setFixedWidth(320)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setFixedWidth(285)
         self._courses = tuple(courses)
         self._buttons: dict[str, QPushButton] = {}
         self._button_group = QButtonGroup(self)
         self._button_group.setExclusive(True)
 
         root_layout = QVBoxLayout(self)
-        root_layout.setContentsMargins(16, 20, 16, 20)
+        root_layout.setContentsMargins(14, 16, 10, 14)
         root_layout.setSpacing(6)
 
         self._product_name = QLabel()
@@ -138,15 +140,19 @@ class NavigationSidebar(QWidget):
         scroll = QScrollArea()
         scroll.setObjectName("navigationScroll")
         scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
 
         self._container = QWidget()
         self._container.setObjectName("navigationContainer")
         self._layout = QVBoxLayout(self._container)
         self._layout.setContentsMargins(0, 0, 0, 0)
-        self._layout.setSpacing(6)
+        self._layout.setSpacing(3)
         scroll.setWidget(self._container)
         root_layout.addWidget(scroll, 1)
+        self.launcher = QPushButton()
+        self.launcher.setObjectName("floatingTutorLauncher")
+        root_layout.addWidget(self.launcher)
 
         self.retranslate(translator or Translator())
 
@@ -169,7 +175,19 @@ class NavigationSidebar(QWidget):
                 section_label.setObjectName("navigationSection")
                 self._layout.addWidget(section_label)
 
-            button = QPushButton(entry.label)
+            button = QPushButton()
+            button.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            button.setAccessibleName(entry.label)
+            course = next((c for c in self._courses if c.route == entry.route), None)
+            if course and course.code in ("DM857", "DM847"):
+                name = {
+                    "es-ES": ("Programación", "Bioinformática"),
+                    "en": ("Programming", "Bioinformatics"),
+                    "da-DK": ("Programmering", "Bioinformatik"),
+                }[translator.locale.value][int(course.code == "DM847")]
+                button.setText(f"{course.code} · {name}")
+            else:
+                button.setText(entry.label)
             button.setObjectName("navigationButton")
             button.setCheckable(True)
             button.setToolTip(entry.label)

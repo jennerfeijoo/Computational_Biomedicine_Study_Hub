@@ -44,14 +44,26 @@ class AssessmentsPage(QWidget):
 
         self._tabs = QTabWidget()
         self._tabs.setObjectName("assessmentCourseTabs")
+        self._tabs.setUsesScrollButtons(True)
+        self._tabs.setDocumentMode(True)
         for index, registration in enumerate(self._registrations):
             page = registration.create_page(progress_store, locale, settings)
             self._pages[registration.assessment_id] = page
             self._tab_index_by_id[registration.assessment_id] = index
-            self._tabs.addTab(page, registration.title_for(locale))
+            title = registration.title_for(locale)
+            self._tabs.addTab(
+                page, title if registration.assessment_id == "mixed" else registration.course_code
+            )
+            self._tabs.setTabToolTip(index, title)
             mentor_signal = getattr(page, "mentor_requested", None)
             if mentor_signal is not None:
                 mentor_signal.connect(self.mentor_requested.emit)
+
+        if settings is not None:
+            self.select_assessment(str(settings.value("assessment/last_tab", "")))
+            self._tabs.currentChanged.connect(
+                lambda: settings.setValue("assessment/last_tab", self.current_assessment_id)
+            )
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)

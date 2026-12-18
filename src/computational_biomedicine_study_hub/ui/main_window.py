@@ -10,7 +10,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMainWindow,
-    QPushButton,
     QStackedWidget,
     QTabWidget,
     QVBoxLayout,
@@ -28,12 +27,14 @@ from ..i18n import (
 from ..i18n.tutor_chat_copy import TutorChatCopyKey, tutor_chat_text
 from ..learning.mentor_context import build_module_mentor_context
 from ..storage import MentorJournalStore, SQLiteProgressStore
+from .assessment_registry import ASSESSMENT_REGISTRATIONS, AssessmentRegistration
 from .course_page_protocol import ModularCoursePageProtocol
 from .header import PageHeader
 from .navigation import NavigationSidebar
 from .pages.assessments_page import AssessmentsPage
 from .pages.computational_labs_page import ComputationalLabsPage
-from .pages.home_page import HomePage
+from .pages.glossary_page import GlossaryPage
+from .pages.home_page import CourseCard, HomePage
 from .pages.learning_path_page import LearningPathPage
 from .pages.ollama_settings_page import OllamaSettingsPage
 from .pages.placeholder_page import PlaceholderPage
@@ -97,8 +98,8 @@ class MainWindow(QMainWindow):
         content = QWidget()
         content.setObjectName("mainContentArea")
         content_layout = QVBoxLayout(content)
-        content_layout.setContentsMargins(28, 24, 28, 24)
-        content_layout.setSpacing(20)
+        content_layout.setContentsMargins(24, 18, 24, 18)
+        content_layout.setSpacing(15)
         content_layout.addWidget(self._header)
         content_layout.addWidget(self._stack, 1)
 
@@ -112,12 +113,18 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(shell)
 
         self._set_window_title()
+        self._answered = {
+            str(key).removeprefix("practice/items/")
+            for key in self._settings.allKeys()
+            if key.startswith("practice/items/")
+        }
+        if progress_store is not None:
+            self._answered.update(progress_store.attempted_item_ids())
         self._register_pages()
         self._restore_window_state()
         self.navigate(self._stored_route())
 
-        self._tutor_launcher = QPushButton(self)
-        self._tutor_launcher.setObjectName("floatingTutorLauncher")
+        self._tutor_launcher = self._navigation.launcher
         self._tutor_launcher.clicked.connect(self._show_floating_tutor)
         self._floating_tutor = FloatingTutorChat(
             settings=self._settings,
@@ -188,12 +195,16 @@ class MainWindow(QMainWindow):
     def navigate(self, route: RouteLike) -> None:
         """Switch to a registered route and persist the selection."""
 
+        self._remember_location()
         key = route_value(route)
         page = self._pages.get(key)
         if page is None:
             key = RouteId.HOME.value
             page = self._pages[key]
 
+        if isinstance(page, HomePage):
+            for card in page.findChildren(CourseCard):
+                card.update_coverage(self._answered)
         if isinstance(page, ReviewPage):
             page.refresh()
         if isinstance(page, LearningPathPage):
@@ -217,6 +228,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         """Persist geometry and active learner work before the window closes."""
 
+        self._remember_location()
         self._persist_review_session()
         self._persist_assessments()
         self._persist_labs()
@@ -226,12 +238,17 @@ class MainWindow(QMainWindow):
         if isinstance(application, QApplication) and hasattr(self, "_selection_tutor_filter"):
             application.removeEventFilter(self._selection_tutor_filter)
         self._settings.setValue("window/geometry", self.saveGeometry())
+        self._settings.sync()
         super().closeEvent(event)
+
+    def _assessment_registrations(self) -> tuple[AssessmentRegistration, ...]:
+        return ASSESSMENT_REGISTRATIONS
 
     def _register_pages(self) -> None:
         locale = self._language.locale
         home_page = HomePage(self._courses, self._translator)
         home_page.course_selected.connect(self.navigate)
+        home_page.assessment_selected.connect(self._open_course_assessment)
 
         learning_path_page = LearningPathPage(self._progress_store, locale)
         learning_path_page.destination_requested.connect(self._open_learning_destination)
@@ -242,10 +259,13 @@ class MainWindow(QMainWindow):
         review_page = ReviewPage(self._progress_store, locale)
         review_page.review_requested.connect(self._open_review_item)
 
+        glossary = GlossaryPage(locale, self._settings)
+        glossary.open_module.connect(self._open_learning_destination)
         assessments_page = AssessmentsPage(
             self._progress_store,
             locale,
             settings=self._settings,
+            registrations=self._assessment_registrations(),
         )
         assessments_page.mentor_requested.connect(self._show_floating_tutor)
 
@@ -258,9 +278,7 @@ class MainWindow(QMainWindow):
             RouteId.FLASHCARDS.value: PlaceholderPage(
                 ui_text(locale, UiCopyKey.FLASHCARDS_PLACEHOLDER)
             ),
-            RouteId.GLOSSARY.value: PlaceholderPage(
-                ui_text(locale, UiCopyKey.GLOSSARY_PLACEHOLDER)
-            ),
+            RouteId.GLOSSARY.value: glossary,
             RouteId.SETTINGS.value: OllamaSettingsPage(
                 settings=self._settings,
                 locale=locale,
@@ -279,6 +297,45 @@ class MainWindow(QMainWindow):
         for route, page in pages.items():
             self._pages[route] = page
             self._stack.addWidget(page)
+            if isinstance(page, ModularCoursePageProtocol):
+                module_id = str(self._settings.value(f"reading/{route}/module", ""))
+                if module_id and page.select_module_by_id(module_id):
+                    section = str(self._settings.value(f"reading/{route}/section", "0"))
+                    if section in {"1", "2", "3", "4"}:
+                        page.reader.select_section_index(int(section))
+                self._watch_reader(page)
+                selector = page.findChild(QComboBox, "courseModuleSelector")
+                if selector is not None:
+                    selector.currentIndexChanged.connect(
+                        lambda index, course_page=page: self._watch_reader(course_page)
+                    )
+
+    def _watch_reader(self, page: ModularCoursePageProtocol) -> None:
+        reader = page.reader
+        if not reader.property("trackingCoverage"):
+            reader.bank_answered.connect(self._record_item)
+            reader.setProperty("trackingCoverage", True)
+
+    @Slot(str)
+    def _record_item(self, item_id: str) -> None:
+        self._answered.add(item_id)
+        self._settings.setValue(f"practice/items/{item_id}", True)
+
+    def _remember_location(self) -> None:
+        route = route_value(self.current_route)
+        course = self._modular_course_page(route)
+        if course is not None:
+            self._settings.setValue(f"reading/{route}/module", course.reader.module.module_id)
+            self._settings.setValue(f"reading/{route}/section", course.reader.current_section_index)
+
+    @Slot(str)
+    def _open_course_assessment(self, course: str) -> None:
+        for registration in self._assessment_registrations():
+            if registration.course_code == course:
+                self._open_learning_destination(
+                    RouteId.ASSESSMENTS.value, "", -1, registration.assessment_id
+                )
+                return
 
     @Slot(str)
     def _apply_locale(self, locale_code: str) -> None:
@@ -286,6 +343,7 @@ class MainWindow(QMainWindow):
 
         route = route_value(self.current_route)
         study_location = self._capture_study_location(route)
+        self._remember_location()
         self._persist_review_session()
         self._persist_assessments()
         self._persist_labs()
@@ -336,6 +394,9 @@ class MainWindow(QMainWindow):
 
     def _persist_review_session(self) -> None:
         page = self._pages.get(RouteId.REVIEW.value)
+        if isinstance(page, HomePage):
+            for card in page.findChildren(CourseCard):
+                card.update_coverage(self._answered)
         if isinstance(page, ReviewPage):
             page.persist_active_session()
 

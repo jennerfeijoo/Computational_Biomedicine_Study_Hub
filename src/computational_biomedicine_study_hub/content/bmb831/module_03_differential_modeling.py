@@ -805,15 +805,15 @@ adjusted=0.005,0.025,0.067,0.250,0.800""",
         _tf(
             "tf04",
             _t(
-                "Un valor p pequeño mide directamente el tamaño del efecto.",
-                "A small p-value directly measures effect size.",
-                "En lille p-værdi måler direkte effektstørrelse.",
+                "El gen con el valor p más bajo siempre presenta el mayor cambio absoluto de expresión en escala log₂.",
+                "The gene with the smallest p-value always has the largest absolute log₂ fold change.",
+                "Genet med den mindste p-værdi har altid den største absolutte log₂-foldændring.",
             ),
             False,
             _t(
-                "El valor p depende del efecto, variabilidad, tamaño muestral y modelo.",
-                "The p-value depends on effect, variability, sample size, and model.",
-                "P-værdien afhænger af effekt, variation, stikprøvestørrelse og model.",
+                "Un cambio pequeño y estimado con precisión puede dar un valor p menor que un cambio grande e incierto. Compara los efectos y sus intervalos.",
+                "A precise small change can yield a smaller p-value than a large uncertain change. Compare effect estimates and their intervals.",
+                "En lille, præcist estimeret ændring kan give en mindre p-værdi end en stor, usikker ændring. Sammenlign effektestimater og deres intervaller.",
             ),
         ),
         _tf(

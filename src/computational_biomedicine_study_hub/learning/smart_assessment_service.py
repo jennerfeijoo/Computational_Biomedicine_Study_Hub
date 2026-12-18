@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from random import SystemRandom
 from typing import Any
 from uuid import uuid4
 
-from ..content.models import LearningModule
-from ..integrations.ollama_chat import ChatMessage, ChatRole, OllamaChatClient
+from ..content.models import LearningModule, PracticeExercise
+from ..i18n import AppLocale
+from ..integrations.ollama_chat import ChatMessage, ChatRole
 from ..storage.ai_learning_store import GeneratedQuestion
 from .activity_types import ActivityType
 from .ai_study_service import AIStudyService
-
+from .module_catalog import question_bank
 
 QUESTION_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -38,25 +40,42 @@ QUESTION_SCHEMA: dict[str, Any] = {
 }
 
 
-class _SelectedModelChatClient:
-    """Proxy that makes the model selected in Settings apply to every AI operation."""
-
-    def __init__(self, client: OllamaChatClient, model: str) -> None:
-        self._client = client
-        self._model = model.strip()
-
-    def chat(self, messages, **kwargs):
-        if self._model:
-            kwargs["model"] = self._model
-        return self._client.chat(messages, **kwargs)
-
-
 class SmartAssessmentService(AIStudyService):
     """Generate mixed assessments one authored module at a time."""
 
-    def __init__(self, store, *, client: OllamaChatClient | None = None, model: str = "") -> None:
-        base_client = client or OllamaChatClient()
-        super().__init__(store, client=_SelectedModelChatClient(base_client, model))
+    def practice_bank(
+        self, modules: tuple[LearningModule, ...], locale: AppLocale, *, count: int = 10
+    ) -> tuple[GeneratedQuestion, ...]:
+        """Mix authored items, keeping practice history separate from objective mastery."""
+        if not modules or len({m.course_code for m in modules}) != 1:
+            raise ValueError("Choose modules from one course.")
+        quotas = _allocate_quotas(max(1, count), modules, self.module_weights(modules))
+        now = datetime.now(UTC).isoformat()
+        result = []
+        rng = SystemRandom()
+        for module in modules:
+            bank = question_bank(module.module_id, module.course_code, locale)
+            for item in rng.sample(bank, min(len(bank), quotas[module.module_id])):
+                options = list(item.options)
+                rng.shuffle(options)
+                result.append(
+                    GeneratedQuestion(
+                        f"practice:{locale.value}:{item.item_id}",
+                        module.course_code,
+                        module.module_id,
+                        "multiple_choice",
+                        item.prompt,
+                        tuple(options),
+                        item.correct_answers[0],
+                        item.explanation,
+                        (),
+                        now,
+                    )
+                )
+        rng.shuffle(result)
+        questions = tuple(result)
+        self.store.save_generated_questions(questions)
+        return questions
 
     def generate_assessment(
         self, modules: tuple[LearningModule, ...], *, count: int = 10
@@ -66,13 +85,17 @@ class SmartAssessmentService(AIStudyService):
         if len({module.course_code for module in modules}) != 1:
             raise ValueError("Assessment modules must belong to one course.")
 
-        count = max(2, min(count, 30))
+        count = max(2, len(modules), min(count, 30))
         weights = self.module_weights(modules)
         quotas = _allocate_quotas(count, modules, weights)
         generated: list[GeneratedQuestion] = []
 
         for module in modules:
-            generated.extend(self._generate_for_module(module, quotas[module.module_id], weights[module.module_id]))
+            generated.extend(
+                self._generate_for_module(
+                    module, quotas[module.module_id], weights[module.module_id]
+                )
+            )
 
         if not generated:
             raise ValueError(
@@ -98,6 +121,7 @@ class SmartAssessmentService(AIStudyService):
             "or phrases such as 'this module' or 'in this topic'. Do not reveal provenance. "
             "For multiple-choice questions provide at least four options and one exact correct answer. "
             "For short_reasoning questions use an empty options array and provide a reference answer plus rubric criteria."
+            + self.language
         )
         user = (
             f"Generate exactly {quota} questions. Weakness weight is {weakness_weight:.3f}. "
@@ -106,6 +130,7 @@ class SmartAssessmentService(AIStudyService):
         )
         response = self.client.chat(
             (ChatMessage(ChatRole.SYSTEM, system), ChatMessage(ChatRole.USER, user)),
+            model=self.model,
             temperature=0.35,
             format_schema=QUESTION_SCHEMA,
             num_ctx=32768,
@@ -125,19 +150,34 @@ class SmartAssessmentService(AIStudyService):
     ) -> GeneratedQuestion | None:
         if not isinstance(item, dict):
             return None
+        if any(
+            not isinstance(item.get(k), str)
+            for k in ("type", "prompt", "correct_answer", "rationale")
+        ):
+            return None
+        for key in ("options", "rubric"):
+            values = item.get(key, [])
+            if not isinstance(values, list) or any(not isinstance(value, str) for value in values):
+                return None
         kind = str(item.get("type", "")).strip()
         if kind not in {"multiple_choice", "short_reasoning"}:
             return None
         prompt = str(item.get("prompt", "")).strip()
         answer = str(item.get("correct_answer", "")).strip()
         rationale = str(item.get("rationale", "")).strip()
-        options = tuple(str(value).strip() for value in item.get("options", []) if str(value).strip())
+        options = tuple(
+            str(value).strip() for value in item.get("options", []) if str(value).strip()
+        )
         rubric = tuple(str(value).strip() for value in item.get("rubric", []) if str(value).strip())
         if not prompt or not answer or not rationale:
             return None
-        if kind == "multiple_choice" and len(options) < 4:
+        if kind == "multiple_choice" and (
+            len(options) < 4
+            or answer not in options
+            or len({o.casefold() for o in options}) != len(options)
+        ):
             return None
-        if kind == "short_reasoning" and options:
+        if kind == "short_reasoning" and (options or not rubric):
             return None
         if self._mentions_module(prompt, module) or self._mentions_module(rationale, module):
             return None
@@ -155,7 +195,7 @@ class SmartAssessmentService(AIStudyService):
         )
 
 
-def programming_exercises(module: LearningModule):
+def programming_exercises(module: LearningModule) -> tuple[PracticeExercise, ...]:
     """Return only authored practice exercises that are explicitly code-reviewable."""
     code_types = {ActivityType.CODE_COMPLETION, ActivityType.CODE_TRACING, ActivityType.DEBUGGING}
     return tuple(

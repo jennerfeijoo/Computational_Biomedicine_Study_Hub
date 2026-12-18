@@ -4,6 +4,17 @@ Offline-first desktop study companion for the MSc in Computational Biomedicine a
 
 The application combines concise theory, worked examples, executable code, guided practice, objective assessment, persistent revision, written-response preparation, and retrieval-ready tutor material. Academic content is authored in Spanish, English, and Danish while preserving language-independent assessment identities.
 
+## Abrir en Windows
+
+Abre **Abrir-Study-Hub.cmd** con doble clic. Consulta la [guía de Windows](GUIA_WINDOWS.md) para la instalación, la práctica sin conexión, la comprobación de archivos de R y la copia del progreso.
+
+## Study workflows
+
+- Open any course from Home to resume the last module and section. Coverage counts distinct bank questions answered, independently from mastery.
+- Use the glossary and flashcards to review 294 localized concepts across 45 modules. Ollama can add cards to the local collection.
+- Under Assessments, all four course workflows remain available alongside mixed practice. Select one or more modules to sample the 940-question offline bank or use optional generation.
+- Under BMB830, switch between the [12 English oral questions and the 47 R exercises](docs/bmb830-exam-2026.md). The exercise viewer preserves the supplied solutions and 52 figures. It can hide solutions and save notes and review status per exercise.
+
 ## Current implementation
 
 ### Completed course content
@@ -38,7 +49,7 @@ The application combines concise theory, worked examples, executable code, guide
   - optional editable R laboratories executed through a locally installed `Rscript`
   - conservative audit against the active public SDU specification and a separate master-level readiness matrix
 
-The public multivariate requirement is covered, and an individual bounded high-dimensional proteomics case now exercises the complete exploratory workflow. A substantially larger externally sourced biological data set, detailed figure-building practice, structured publication appraisal, and complete individual oral-reasoning preparation remain partial until suitable source materials are selected or become available.
+The authored modules cover multivariate methods and a synthetic proteomics case. The oral simulator supports timed rehearsal and self-checks. External exercise files remain separate from the offline reader.
 
 BMB830 does not include a group project, role allocation, collaborative submission, or group presentation. The public course description recommends discussion during exercise sessions but publishes an individual oral examination rather than a group-project assessment. All Study Hub activities for this course are individually completable.
 
@@ -54,7 +65,7 @@ BMB830 does not include a group project, role allocation, collaborative submissi
   - publication appraisal and a persistent ten-section individual English-report studio
   - 144 stable objective-bank questions
   - 18 editable deterministic base-R laboratories
-  - public-source registry for Bioconductor airway and ProteomeXchange PXD000001 teaching workflows
+  - [four public source contracts](docs/public-omics-snapshots.md) for Bioconductor airway, GEO GSE305298, UCSC Xena and ProteomeXchange PXD000001
   - conservative public audit: 14 covered, 1 partial attendance requirement, and 0 academic-content gaps
 
 Synthea does not define the BMB831 curriculum and is never described as real-patient or omics evidence. Public datasets are registered as identifiable sources rather than bundled as mutable remote content. The application is academically complete against the active public description, but it cannot certify the official 80% tutorial participation threshold, reproduce private itslearning exercises or grading rubrics, or assign an official grade.
@@ -251,4 +262,4 @@ tests/              # Unit, content-integrity, localization, persistence, and UI
 
 ## Development status
 
-Active development. DM857 and DM847 provide complete authored course sequences, although additional executable practice remains desirable. BMB830 contains twelve complete modules covering foundations through an individual high-dimensional proteomics case. BMB831 is authored-course complete with nine modules covering advanced omics analysis, public-source workflow contracts, protein characterization, biological interpretation, publication appraisal, and a persistent individual English-report studio. Only official attendance certification and equivalence with private itslearning materials remain outside the application's evidence model. Shared flashcard, glossary, search, notes, export, backup, and distribution workflows remain under development.
+Active development. DM857 and DM847 provide complete authored course sequences, although additional executable practice remains desirable. BMB830 contains twelve complete modules covering foundations through an individual high-dimensional proteomics case. BMB831 is authored-course complete with nine modules covering advanced omics analysis, public-source workflow contracts, protein characterization, biological interpretation, publication appraisal, and a persistent individual English-report studio. Only official attendance certification and equivalence with private itslearning materials remain outside the application's evidence model. Course-wide export and automated profile backups remain under development.

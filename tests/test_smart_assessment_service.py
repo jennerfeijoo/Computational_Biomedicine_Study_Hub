@@ -14,7 +14,9 @@ def _module(module_id: str, activity_types: tuple[ActivityType, ...]):
         SimpleNamespace(
             exercise_id=f"{module_id}-{index}",
             activity_type=activity_type,
-            starter_code="def solve():\n    pass" if activity_type == ActivityType.CODE_COMPLETION else "",
+            starter_code="def solve():\n    pass"
+            if activity_type == ActivityType.CODE_COMPLETION
+            else "",
         )
         for index, activity_type in enumerate(activity_types)
     )

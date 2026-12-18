@@ -730,15 +730,15 @@ detection_B=0.833""",
         _tf(
             "tf02",
             _t(
-                "Los archivos fuente deben permanecer inmutables.",
-                "Source files should remain immutable.",
-                "Kildefiler bør forblive uforanderlige.",
+                "Tras filtrar una matriz de GEO, se debe conservar intacta la descarga original.",
+                "After filtering a GEO matrix, the original download should remain unchanged.",
+                "Efter filtrering af en GEO-matrice bør den oprindelige fil bevares uændret.",
             ),
             True,
             _t(
-                "Los cambios producen nuevos artefactos derivados.",
-                "Changes produce new derived artifacts.",
-                "Ændringer producerer nye afledte artefakter.",
+                "Guarda el resultado por separado y registra el filtro y la suma de verificación del original.",
+                "Save a separate result and record the filter and the checksum of the original file.",
+                "Gem resultatet separat, og registrér filteret og den oprindelige fils kontrolsum.",
             ),
         ),
         _tf(

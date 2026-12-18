@@ -262,6 +262,8 @@ class ObjectiveQuestionCard(QFrame):
 class ObjectiveAssessmentWidget(QWidget):
     """Manage repeated localized sessions from one authored question bank."""
 
+    answered = Signal(str)
+
     def __init__(
         self,
         bank: tuple[AssessmentItem, ...],
@@ -395,6 +397,7 @@ class ObjectiveAssessmentWidget(QWidget):
     @Slot(str, bool)
     def _record_result(self, item_id: str, is_correct: bool) -> None:
         self._results[item_id] = is_correct
+        self.answered.emit(item_id)
         self._update_score()
 
     def _update_score(self) -> None:

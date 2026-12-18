@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
-from PySide6.QtCore import QSignalBlocker, Qt, Slot
+from PySide6.QtCore import QSignalBlocker, Qt, Signal, Slot
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -43,6 +43,8 @@ _ACTIVITY_KEYS = {
 
 class ModuleReaderPage(QWidget):
     """Render one localized module while constructing heavy sections on first use."""
+
+    bank_answered = Signal(str)
 
     def __init__(
         self,
@@ -141,6 +143,8 @@ class ModuleReaderPage(QWidget):
         key, builder = self._tab_builders[index]
         label = self._translator.text(key)
         page = builder()
+        for assessment in page.findChildren(ObjectiveAssessmentWidget):
+            assessment.answered.connect(self.bank_answered.emit)
         self._section_cache[index] = page
         placeholder = self._tabs.widget(index)
         current_index = self._tabs.currentIndex()

@@ -147,6 +147,34 @@ class AILearningStore:
                 ],
             )
 
+    def session_questions(self, ids: list[str], course: str) -> tuple[GeneratedQuestion, ...]:
+        """Restore the saved order only when the complete session is still available."""
+        if not ids or len(ids) > 30 or len(set(ids)) != len(ids):
+            return ()
+        result = []
+        for key in ids:
+            row = self._connection.execute(
+                "SELECT * FROM generated_questions WHERE question_id=? AND course_code=?",
+                (key, course),
+            ).fetchone()
+            if row is None:
+                return ()
+            result.append(
+                GeneratedQuestion(
+                    row["question_id"],
+                    course,
+                    row["module_id"],
+                    row["question_type"],
+                    row["prompt"],
+                    tuple(json.loads(row["options_json"])),
+                    row["correct_answer"],
+                    row["rationale"],
+                    tuple(json.loads(row["rubric_json"])),
+                    row["created_at"],
+                )
+            )
+        return tuple(result)
+
     def record_question_attempt(
         self,
         *,
@@ -199,10 +227,7 @@ class AILearningStore:
             """,
             (course_code,),
         ).fetchall()
-        return {
-            str(row["module_id"]): (int(row["attempts"]), int(row["correct"]))
-            for row in rows
-        }
+        return {str(row["module_id"]): (int(row["attempts"]), int(row["correct"])) for row in rows}
 
     def save_code_feedback(
         self,

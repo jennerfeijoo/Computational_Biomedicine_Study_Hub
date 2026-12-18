@@ -1,18 +1,25 @@
-"""Regression checks for the floating tutor presentation contract."""
+"""Exercise the actual tutor installed by the desktop window."""
 
-from __future__ import annotations
+from PySide6.QtCore import QSettings
+from PySide6.QtWidgets import QLabel
 
-
-def test_floating_tutor_resize_limits_are_reasonable() -> None:
-    from computational_biomedicine_study_hub.ui import _ResizableFloatingTutorChat
-
-    assert _ResizableFloatingTutorChat.MIN_WIDTH < _ResizableFloatingTutorChat.MAX_WIDTH
-    assert _ResizableFloatingTutorChat.MIN_HEIGHT < _ResizableFloatingTutorChat.MAX_HEIGHT
+from computational_biomedicine_study_hub.ui.widgets import FloatingTutorChat
 
 
-def test_floating_tutor_hides_context_label() -> None:
-    from computational_biomedicine_study_hub.ui import _ResizableFloatingTutorChat
+def test_floating_tutor_resize_limits_are_reasonable(qtbot):
+    panel = FloatingTutorChat(settings=QSettings(), context_provider=lambda: "Example")
+    qtbot.addWidget(panel)
+    assert panel.minimumWidth() < panel.maximumWidth()
+    assert panel.minimumHeight() < panel.maximumHeight()
+    panel.resize(540, 570)
+    panel.toggle_minimized()
+    assert panel.height() == 54
+    panel.toggle_minimized()
+    assert panel.height() == 570
 
-    # The implementation intentionally hides the presentation-only context label
-    # after constructing the inherited chat surface.
-    assert hasattr(_ResizableFloatingTutorChat, "__init__")
+
+def test_floating_tutor_hides_context_label(qtbot):
+    panel = FloatingTutorChat(settings=QSettings(), context_provider=lambda: "Example")
+    qtbot.addWidget(panel)
+    panel.show_panel()
+    assert panel.findChild(QLabel, "floatingTutorContext").isHidden()

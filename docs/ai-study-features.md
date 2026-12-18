@@ -2,11 +2,11 @@
 
 ## Flashcards
 
-Flashcards are persisted in the dedicated `ai_learning.sqlite3` database. The selected course/module is the grounding scope. If no cards exist, the UI shows an explicit empty state and offers AI generation. Generated cards retain a SHA-256 hash of the authored grounding context for provenance.
+Each module includes cards derived from its localized concepts. Generated cards are stored in `ai_learning.sqlite3` together with a SHA-256 hash of the source context. Each background job reads the current model preferences and opens its own SQLite connection.
 
-## Intelligent assessments
+## Mixed practice
 
-A learner selects multiple modules from one course. The generated assessment mixes `multiple_choice` and `short_reasoning` items. The visible question never displays the source module. The source `module_id` is persisted in `generated_questions` for provenance and reinforcement analytics.
+The desktop assessment workspace includes four course tabs and a separate mixed-practice tab. An offline session samples the authored question banks. Each selected module contributes at least one item. The optional generator can also create short-reasoning tasks from authored material. Sessions resume per course using the stored question IDs, position, draft and score. Starting a new session replaces the active one for that course while keeping recorded answers.
 
 Multiple-choice answers are deterministic. Short reasoning answers are graded by the configured Ollama model against the generated reference answer and rubric. Every attempt updates module-level performance.
 
@@ -21,7 +21,7 @@ The weight is sent to the generator as an instruction; it is not shown to the le
 
 ## Programming feedback
 
-The programming tab uses authored `PracticeExercise` prompts and starter code. Submitted code is sent to the configured Ollama model with the exercise prompt. The response is schema-constrained and rendered in exactly four sections:
+The programming section appears for modules with code activities and uses authored `PracticeExercise` prompts and starter code. Submitted code is sent to the configured Ollama model with the exercise prompt. The response is schema-constrained and rendered in exactly four sections:
 
 1. Corrección
 2. Complejidad y eficiencia

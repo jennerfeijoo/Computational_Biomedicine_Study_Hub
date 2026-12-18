@@ -14,11 +14,13 @@ from computational_biomedicine_study_hub.datasets import (
 def test_public_omics_registry_has_transcriptomics_and_proteomics_sources() -> None:
     assert tuple(source.source_id for source in PUBLIC_OMICS_SOURCES) == (
         "bioconductor.airway",
+        "ncbi.geo.gse305298",
+        "ucsc.xena.tcga-target-gtex",
         "proteomexchange.pxd000001",
     )
     assert {source.modality for source in PUBLIC_OMICS_SOURCES} == {
         OmicsModality.BULK_RNA_SEQ,
-        OmicsModality.LFQ_PROTEOMICS,
+        OmicsModality.TMT_PROTEOMICS,
     }
     assert len({source.source_id for source in PUBLIC_OMICS_SOURCES}) == len(PUBLIC_OMICS_SOURCES)
 

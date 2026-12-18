@@ -2,10 +2,12 @@
 
 ## Purpose
 
-The repository registers two public teaching sources:
+The registry identifies four public teaching sources.
 
-- `bioconductor.airway` for a bulk RNA-seq workflow;
-- `proteomexchange.pxd000001` for a proteomics workflow.
+- [Bioconductor airway](https://bioconductor.org/packages/release/data/experiment/html/airway.html) provides a bulk RNA-seq teaching dataset.
+- [GEO GSE305298](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE305298) describes an HCT116 experiment. Verify the cell line and knockdown annotations in each sample before specifying contrasts. The series summary alone does not determine the design.
+- [UCSC Xena TCGA TARGET GTEx](https://xenabrowser.net/datapages/?cohort=TCGA%20TARGET%20GTEx) requires an explicit matrix selection, transformation history and cohort filter.
+- [ProteomeXchange PXD000001](https://proteomecentral.proteomexchange.org/cgi/GetDataset?ID=PXD000001) is a TMT spike-in experiment. Record channel assignments and expected reporter ratios. Older manifests classified this study as label-free. Retain the old manifest for provenance and generate a new inspection before reanalysis.
 
 A registry entry identifies a source and its scientific boundary. It is not a local dataset, does not prove that files were retrieved correctly, and does not determine the analytical unit automatically. The snapshot workflow converts a learner-selected local export into inspectable evidence before analysis.
 

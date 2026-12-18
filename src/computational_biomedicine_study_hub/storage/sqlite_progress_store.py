@@ -153,6 +153,12 @@ class SQLiteProgressStore:
         ).fetchone()
         return self._attempt_from_row(row) if row is not None else None
 
+    def attempted_item_ids(self) -> set[str]:
+        """Get coverage without loading private answers or full attempt histories."""
+        return {
+            str(row[0]) for row in self._connection.execute("SELECT DISTINCT item_id FROM attempts")
+        }
+
     def list_attempts(
         self,
         *,

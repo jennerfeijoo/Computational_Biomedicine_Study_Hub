@@ -33,14 +33,14 @@ QLabel#productName {
     color: @sidebar_text;
     font-size: 19px;
     font-weight: 700;
-    padding: 4px 8px 18px 8px;
+    padding: 4px 8px 12px 8px;
 }
 
 QLabel#navigationSection {
     color: @sidebar_muted;
     font-size: 11px;
     font-weight: 700;
-    padding: 16px 8px 4px 8px;
+    padding: 10px 8px 3px 8px;
 }
 
 QPushButton#navigationButton {
@@ -48,7 +48,7 @@ QPushButton#navigationButton {
     color: @sidebar_text;
     border: 1px solid transparent;
     border-radius: 7px;
-    padding: 10px 12px;
+    padding: 8px 10px;
     text-align: left;
 }
 
@@ -266,11 +266,6 @@ QDoubleSpinBox:focus,
 QTextEdit:focus,
 QPlainTextEdit:focus {
     border: 2px solid @focus;
-}
-
-QComboBox::drop-down {
-    border: none;
-    width: 28px;
 }
 
 QComboBox QAbstractItemView {
@@ -505,6 +500,76 @@ QLabel#ollamaStatus[connectionState="error"] {
     color: @error;
 }
 
+QWidget#courseDashboard, QWidget#bmb830OralBody, QWidget#mixedBody, QScrollArea {
+    background: @window;
+}
+QScrollArea#navigationScroll QScrollBar:vertical {
+    background: @sidebar;
+    width: 9px;
+}
+QScrollArea#navigationScroll QScrollBar::handle:vertical {
+    background: @sidebar_hover;
+}
+QPushButton#floatingTutorLauncher {
+    background: @sidebar_hover;
+    border: 1px solid @sidebar_muted;
+    border-radius: 7px;
+    color: @sidebar_text;
+    padding: 9px;
+    font-weight: 600;
+}
+QPushButton#floatingTutorLauncher:hover {background: @accent; color: @accent_text;}
+QProgressBar#bankProgress {
+    background: @surface_alt;
+    border: none;
+    border-radius: 3px;
+    min-height: 6px;
+    max-height: 6px;
+    margin-bottom: 5px;
+}
+QProgressBar#bankProgress::chunk {background: @success; border-radius: 3px;}
+QLabel#bankCount {font-size: 13px; color: @text_subtle;}
+QTabWidget#assessmentCourseTabs::pane, QTabWidget#bmb830Modes::pane {
+    border: none; background: @window;
+}
+QTabWidget#assessmentCourseTabs QTabBar::tab {
+    background: @surface;
+    color: @text_subtle;
+    padding: 8px 14px;
+    margin-right: 3px;
+    border-bottom: 3px solid @border;
+}
+QTabWidget#assessmentCourseTabs QTabBar::tab:hover {background: @surface_hover;}
+QTabWidget#assessmentCourseTabs QTabBar::tab:selected {
+    color: @accent; border-bottom: 3px solid @accent; font-weight: 700;
+}
+QTabWidget#bmb830Modes QTabBar::tab {padding: 6px 12px; margin-top: 6px; background: @window;}
+QTabWidget#bmb830Modes QTabBar::tab:selected {background: @accent_soft; color: @text; border-color: @accent_soft;}
+QWidget#bmb830OralBody QGroupBox {
+    background: @surface; border: 1px solid @border; border-radius: 9px;
+    padding: 16px 10px 8px 10px; margin-top: 10px;
+}
+QWidget#bmb830OralBody QGroupBox::title {
+    subcontrol-origin: margin; left: 12px; font-weight: 600; padding: 0 6px; color: @accent;
+}
+QLabel#bmb830OralTitle, QLabel#mixedPrompt {font-size: 17px; font-weight: 600;}
+QLabel#bmb830OralQuestion {padding: 8px 0; font-size: 16px;}
+QLabel#oralElapsed {font-weight: 700; color: @accent;}
+QLabel#oralGuide {padding: 10px; border-radius: 6px; background: @accent_soft;}
+QWidget#assessmentsPage QPushButton[buttonRole="secondary"], QWidget#flashcardsPage QPushButton[buttonRole="secondary"] {
+    padding: 7px 10px;
+}
+QListWidget#glossaryResults, QListWidget#mixedModuleList {
+    background: @surface; border: 1px solid @border; border-radius: 8px; padding: 5px;
+}
+QListWidget#glossaryResults::item, QListWidget#mixedModuleList::item {padding: 7px; color: @text;}
+QListWidget#glossaryResults::item:selected, QListWidget#mixedModuleList::item:hover {
+    background: @accent_soft; color: @text; border-radius: 4px;
+}
+QTextBrowser#flashcardContent, QTextBrowser#glossaryDefinition {
+    padding: 18px; font-size: 16px; border: 1px solid @border; border-radius: 10px;
+}
+QTextBrowser#bmb830RExerciseReader {padding: 12px; font-size: 15px;}
 QLabel#placeholderMessage {
     color: @text_subtle;
     font-size: 16px;

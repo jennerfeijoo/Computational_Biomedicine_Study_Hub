@@ -6,6 +6,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Protocol
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 JsonObject = dict[str, Any]
@@ -27,22 +28,13 @@ class OllamaProtocolError(OllamaError):
 class OllamaConfig:
     """Connection settings for the local Ollama API."""
 
-    base_url: str = "http://127.0.0.1:11434/api"
+    base_url: str = "http://localhost:11434/api"
     timeout_seconds: float = 5.0
     generation_timeout_seconds: float = 180.0
 
     def normalized_base_url(self) -> str:
-        """Return a normalized URL ending in ``/api``.
-
-        Ollama binds to ``127.0.0.1:11434`` by default. Using the explicit IPv4
-        loopback address avoids Windows ``localhost`` resolution selecting an
-        IPv6 listener when Ollama is only listening on IPv4.
-        """
-        value = self.base_url.strip().rstrip("/")
-        if not value:
-            value = "http://127.0.0.1:11434/api"
-        elif value.startswith("http://localhost"):
-            value = "http://127.0.0.1" + value[len("http://localhost") :]
+        """Preserve the configured host in diagnostics and custom transports."""
+        value = self.base_url.strip().rstrip("/") or "http://localhost:11434/api"
         if not value.endswith("/api"):
             value = f"{value}/api"
         return value
@@ -129,6 +121,10 @@ class UrllibJsonTransport:
         if body is not None:
             headers["Content-Type"] = "application/json; charset=utf-8"
 
+        # Windows can resolve localhost to IPv6 while Ollama listens only on IPv4.
+        parts = urlsplit(url)
+        if parts.hostname == "localhost" and parts.scheme == "http" and not parts.username:
+            url = parts._replace(netloc="127.0.0.1" + parts.netloc[len("localhost") :]).geturl()
         request = Request(url, data=body, headers=headers, method=method)
 
         try:

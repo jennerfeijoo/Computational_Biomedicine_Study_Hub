@@ -10,11 +10,17 @@ def test_m06_explicitly_covers_suffix_trees() -> None:
         [
             MODULE_06_SUFFIX_ARRAYS_BWT_MAPPING.summary,
             *(concept.body for concept in MODULE_06_SUFFIX_ARRAYS_BWT_MAPPING.concepts),
-            *(example.explanation for example in MODULE_06_SUFFIX_ARRAYS_BWT_MAPPING.worked_examples),
+            *(
+                example.explanation
+                for example in MODULE_06_SUFFIX_ARRAYS_BWT_MAPPING.worked_examples
+            ),
         ]
     ).lower()
     assert "suffix tree" in text
-    assert any(item.item_id == "dm847.m06.audit.001" for item in MODULE_06_SUFFIX_ARRAYS_BWT_MAPPING.assessment_items)
+    assert any(
+        item.item_id == "dm847.m06.audit.001"
+        for item in MODULE_06_SUFFIX_ARRAYS_BWT_MAPPING.assessment_items
+    )
 
 
 def test_m10_explicitly_covers_bimodal_peak_calling() -> None:
@@ -27,7 +33,10 @@ def test_m10_explicitly_covers_bimodal_peak_calling() -> None:
     ).lower()
     assert "bimodal" in text
     assert "peak calling" in text
-    assert any(item.item_id == "dm847.m10.audit.001" for item in MODULE_10_OMICS_LEARNING_PROJECT.assessment_items)
+    assert any(
+        item.item_id == "dm847.m10.audit.001"
+        for item in MODULE_10_OMICS_LEARNING_PROJECT.assessment_items
+    )
 
 
 def test_dm847_audit_marks_the_two_previous_gaps_consistent() -> None:

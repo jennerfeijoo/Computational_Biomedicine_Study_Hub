@@ -8,20 +8,25 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
+    QHBoxLayout,
     QLabel,
+    QProgressBar,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
 
 from ...courses.models import CourseRegistration
-from ...i18n import MessageKey, Translator
+from ...i18n import AppLocale, MessageKey, Translator
+from ...learning.module_catalog import bank_ids
 
 
 class CourseCard(QFrame):
     """Clickable localized summary card for one registered course."""
 
     selected = Signal(str)
+    assessment = Signal(str)
 
     def __init__(
         self,
@@ -38,12 +43,13 @@ class CourseCard(QFrame):
 
         code = QLabel(course.code)
         code.setObjectName("courseCardCode")
-        layout.addWidget(code)
+        line = QHBoxLayout()
+        line.addWidget(code)
+        line.addStretch()
 
         title = QLabel(course.title_for(translator.locale))
         title.setObjectName("courseCardTitle")
         title.setWordWrap(True)
-        layout.addWidget(title)
 
         metadata = QLabel(
             translator.text(
@@ -53,7 +59,9 @@ class CourseCard(QFrame):
             )
         )
         metadata.setObjectName("courseCardMetadata")
-        layout.addWidget(metadata)
+        line.addWidget(metadata)
+        layout.addLayout(line)
+        layout.addWidget(title)
 
         summary = QLabel(course.summary_for(translator.locale))
         summary.setObjectName("courseCardSummary")
@@ -61,18 +69,46 @@ class CourseCard(QFrame):
         layout.addWidget(summary)
         layout.addStretch(1)
 
+        self._bank_ids = bank_ids(course.code)
+        self._progress = QProgressBar()
+        self._progress.setObjectName("bankProgress")
+        self._progress.setRange(0, len(self._bank_ids))
+        self._progress.setTextVisible(False)
+        self._counter = QLabel()
+        self._counter.setObjectName("bankCount")
+        self._label = {
+            AppLocale.SPANISH_SPAIN: "Preguntas practicadas",
+            AppLocale.ENGLISH: "Questions practised",
+            AppLocale.DANISH_DENMARK: "Øvede spørgsmål",
+        }[translator.locale]
+        layout.addWidget(self._counter)
+        layout.addWidget(self._progress)
+        self.update_coverage(set())
         open_button = QPushButton(translator.text(MessageKey.COURSE_OPEN))
         open_button.setObjectName("courseOpenButton")
         open_button.clicked.connect(
             lambda checked=False, route=course.route: self.selected.emit(route)
         )
-        layout.addWidget(open_button)
+        action = QPushButton(translator.text(MessageKey.MODULE_TAB_ASSESSMENT))
+        action.setProperty("buttonRole", "secondary")
+        action.setObjectName(f"assessment{course.code}")
+        action.clicked.connect(lambda: self.assessment.emit(course.code))
+        actions = QHBoxLayout()
+        actions.addWidget(open_button, 1)
+        actions.addWidget(action)
+        layout.addLayout(actions)
+
+    def update_coverage(self, answered: set[str]) -> None:
+        count = len(self._bank_ids & answered)
+        self._progress.setValue(count)
+        self._counter.setText(f"{self._label}   {count} / {len(self._bank_ids)}")
 
 
 class HomePage(QWidget):
     """Display localized registered courses and emit the selected route."""
 
     course_selected = Signal(str)
+    assessment_selected = Signal(str)
 
     def __init__(
         self,
@@ -83,8 +119,16 @@ class HomePage(QWidget):
         super().__init__(parent)
         course_list = tuple(courses)
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        root.addWidget(scroll)
+        body = QWidget()
+        body.setObjectName("courseDashboard")
+        scroll.setWidget(body)
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(0, 0, 12, 16)
         layout.setSpacing(16)
 
         heading = QLabel(translator.text(MessageKey.HOME_HEADING))
@@ -102,6 +146,7 @@ class HomePage(QWidget):
 
         for index, course in enumerate(course_list):
             card = CourseCard(course, translator)
+            card.assessment.connect(self.assessment_selected.emit)
             card.selected.connect(self.course_selected.emit)
             grid.addWidget(card, index // 2, index % 2)
 

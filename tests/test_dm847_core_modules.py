@@ -14,8 +14,8 @@ from computational_biomedicine_study_hub.i18n import AppLocale
 from computational_biomedicine_study_hub.learning.activity_types import ActivityType
 
 EXPECTED_IDS = tuple(f"dm847.m{number:02d}" for number in range(1, 11))
-_REVIEWED_IDS = set(EXPECTED_IDS)
-EXPECTED_VERSIONS = {module_id: "1.1.0" for module_id in EXPECTED_IDS}
+_EXTENDED_IDS = {"dm847.m06", "dm847.m10"}
+EXPECTED_VERSIONS = {module_id: "1.2.0" for module_id in EXPECTED_IDS}
 
 
 def test_dm847_catalog_has_ten_complete_modules() -> None:
@@ -25,7 +25,7 @@ def test_dm847_catalog_has_ten_complete_modules() -> None:
 
     for bundle in BUNDLES:
         module = bundle.module
-        expected_assessment_count = 11 if module.module_id in _REVIEWED_IDS else 10
+        expected_assessment_count = 12 if module.module_id in _EXTENDED_IDS else 11
 
         assert module.course_code == "DM847"
         assert len(module.objectives) >= 6

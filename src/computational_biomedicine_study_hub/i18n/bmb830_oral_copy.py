@@ -70,12 +70,12 @@ _COPY: dict[BMB830OralCopyKey, dict[AppLocale, str]] = {
         AppLocale.DANISH_DENMARK: "BMB830 · Mundtlig eksamen",
     },
     BMB830OralCopyKey.TITLE: {
-        AppLocale.SPANISH_SPAIN: "Simulador socrático de examen oral BMB830",
+        AppLocale.SPANISH_SPAIN: "Ensayo de la presentación en inglés",
         AppLocale.ENGLISH: "BMB830 Socratic oral-exam simulator",
         AppLocale.DANISH_DENMARK: "BMB830 sokratisk simulator til mundtlig eksamen",
     },
     BMB830OralCopyKey.INTRO: {
-        AppLocale.SPANISH_SPAIN: "Responde como si estuvieras explicando ante un examinador. Ollama analiza la transcripción con el contenido autorado del módulo, identifica evidencia y formula una sola repregunta socrática.",
+        AppLocale.SPANISH_SPAIN: "Sortea una pregunta, ensaya sin apuntes y contrasta tu respuesta con la guía. Si tienes Ollama, puedes pedir comentarios sobre tu transcripción.",
         AppLocale.ENGLISH: "Answer as though explaining to an examiner. Ollama analyses the transcript against the authored module content, identifies evidence, and asks one Socratic follow-up question.",
         AppLocale.DANISH_DENMARK: "Svar som ved en mundtlig forklaring til en eksaminator. Ollama analyserer transskriptionen ud fra modulets forfattede indhold, identificerer evidens og stiller ét sokratisk opfølgende spørgsmål.",
     },

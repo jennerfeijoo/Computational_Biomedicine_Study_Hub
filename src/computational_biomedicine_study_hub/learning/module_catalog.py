@@ -10,7 +10,7 @@ from __future__ import annotations
 from functools import lru_cache
 
 from ..content import bmb830, bmb831, dm847, dm857
-from ..content.models import LearningModule
+from ..content.models import AssessmentItem, LearningModule
 from ..i18n import AppLocale
 
 _COURSE_MODULES = {
@@ -45,7 +45,25 @@ def modules_for_course(course_code: str, locale: AppLocale) -> tuple[LearningMod
     """Return all authored modules for one first-semester course."""
 
     normalized = course_code.strip().upper()
-    return tuple(module for module in modules_for_locale(locale) if module.course_code == normalized)
+    return tuple(
+        module for module in modules_for_locale(locale) if module.course_code == normalized
+    )
 
 
-__all__ = ["module_by_id", "modules_for_course", "modules_for_locale"]
+@lru_cache(maxsize=4)
+def bank_ids(course: str) -> frozenset[str]:
+    return frozenset(
+        q.item_id for b in _COURSE_MODULES[course] for q in b.localized_objective_question_bank
+    )
+
+
+@lru_cache(maxsize=135)
+def question_bank(module_id: str, course: str, locale: AppLocale) -> tuple[AssessmentItem, ...]:
+    """Use authored, locale-independent question identities and the selected translation."""
+    for bundle in _COURSE_MODULES[course]:
+        if bundle.localized_module.module_id == module_id:
+            return bundle.materialize(locale).objective_question_bank
+    raise KeyError(module_id)
+
+
+__all__ = ["module_by_id", "modules_for_course", "modules_for_locale", "question_bank"]
