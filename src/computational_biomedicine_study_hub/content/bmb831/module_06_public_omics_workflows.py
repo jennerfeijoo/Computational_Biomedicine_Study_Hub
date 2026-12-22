@@ -280,6 +280,44 @@ detection_B=0.833""",
                 "Detektion varierer mellem grupper; dette skal undersøges før imputation eller differential analyse.",
             ),
         ),
+        (
+            "m06.e03",
+            (
+                "Proteómica y sensibilidad a la imputación",
+                "Proteomics and imputation sensitivity",
+                "Proteomik og følsomhed over for imputering",
+            ),
+            (
+                "¿Cambia el signo del contraste al sustituir una señal ausente? Intensidades log2 simuladas.",
+                "Can filling a missing signal reverse a contrast? Simulated log2 intensities.",
+                "Kan erstatning af et manglende signal vende kontrasten? Simulerede log2-intensiteter.",
+            ),
+            (
+                (
+                    "Calcula la media de tratamiento menos control con los valores observados.",
+                    "Compute treated minus control means using observed values.",
+                    "Beregn forskellen mellem behandlings- og kontrolgennemsnit med observerede værdier.",
+                ),
+                (
+                    "Prueba un valor bajo hipotético y encuentra el valor que anula el contraste.",
+                    "Try a hypothetical low value and find the fill value that cancels the contrast.",
+                    "Prøv en hypotetisk lav værdi og find den værdi, der giver nul kontrast.",
+                ),
+            ),
+            r"""control <- c(9,10,11)
+treated <- c(11,12,NA)
+delta <- function(x) mean(x, na.rm=TRUE) - mean(control)
+filled <- replace(treated, is.na(treated), 4)
+cat(sprintf("detected=%d/3 observed=%.1f filled=%.1f",
+            sum(is.finite(treated)), delta(treated), delta(filled)))
+""",
+            "detected=2/3 observed=1.5 filled=-1.0",
+            (
+                "Con 7 las medias coinciden. El signo depende del supuesto. Investiga límites de detección, lote y evidencia peptídica. Ninguno de estos cálculos demuestra abundancia diferencial.",
+                "At 7 the means coincide. Direction depends on the assumption. Investigate detection limits, batch and peptide evidence. Neither calculation establishes differential abundance.",
+                "Ved 7 er gennemsnittene ens. Retningen afhænger af antagelsen. Undersøg detektionsgrænser, batch og peptidevidens. Ingen af beregningerne påviser forskellig abundans.",
+            ),
+        ),
     ),
     practices=(
         (

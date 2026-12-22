@@ -290,6 +290,51 @@ cat("largest_profile_deviation=", names(which.max(deviation)), sep = "")
                 "S4 bør undersøges, fordi profilen afviger fra centrum. Resultatet alene beviser ikke kontaminering og retfærdiggør ikke at fjerne prøven.",
             ),
         ),
+        (
+            "m02.e03",
+            (
+                "Deriva en LC-MS y blancos",
+                "LC-MS drift and blanks",
+                "Drift og blindprøver i LC-MS",
+            ),
+            (
+                "¿Por qué puede cambiar la señal del mismo pool? Datos simulados tras alinear picos.",
+                "Why might the same pool give different signals? Simulated aligned peaks.",
+                "Hvorfor kan samme pool give forskellige signaler? Simulerede, justerede toppe.",
+            ),
+            (
+                (
+                    "En MZmine revisa m/z, tiempo de retención, integración y alineamiento antes de exportar áreas.",
+                    "In MZmine check m/z, retention time, integration and alignment before exporting areas.",
+                    "Kontrollér m/z, retentionstid, integration og justering i MZmine før eksport af arealer.",
+                ),
+                (
+                    "Calcula CV = 100 × SD/media y la pendiente por inyección solo en QC agrupados. El blanco mide fondo.",
+                    "Compute CV = 100 × SD/mean and slope per injection using pooled QCs only. The blank measures background.",
+                    "Beregn CV = 100 × SD/gennemsnit og hældning pr. injektion kun i poolede QC-prøver. Blindprøven måler baggrund.",
+                ),
+                (
+                    "Invierte las áreas de QC. ¿Qué cambia sin alterar el CV?",
+                    "Reverse the QC areas. What changes while CV stays fixed?",
+                    "Vend rækkefølgen af QC-arealer. Hvad ændres ved uændret CV?",
+                ),
+            ),
+            r"""kind <- c("blank","QC","A","QC","B","QC","A","QC","B","QC")
+area <- c(5,100,91,110,130,120,105,130,155,140)
+run <- which(kind == "QC")
+y <- area[run]
+cv <- 100 * sd(y) / mean(y)
+slope <- coef(lm(y ~ run))[2]
+cat(sprintf("CV=%.1f%% slope=%.1f blank=%.1f%%", cv, slope,
+            100 * area[kind == "blank"] / median(y)))
+""",
+            "CV=13.2% slope=5.0 blank=4.2%",
+            (
+                "La pendiente pasa a −5. El CV ignora el orden. Grafica por lote antes de corregir. Un buen espectro de biblioteca sugiere una identidad que necesita confirmación con un estándar.",
+                "Slope becomes −5. CV ignores order. Plot by batch before correction. A library match suggests an identity requiring confirmation with a standard.",
+                "Hældningen bliver −5. CV ignorerer rækkefølge. Plot efter batch før korrektion. Et biblioteksmatch foreslår en identitet, som kræver bekræftelse med en standard.",
+            ),
+        ),
     ),
     practices=(
         (

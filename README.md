@@ -54,7 +54,7 @@ The authored modules cover multivariate methods and a synthetic proteomics case.
 
 BMB830 does not include a group project, role allocation, collaborative submission, or group presentation. The public course description recommends discussion during exercise sessions but publishes an individual oral examination rather than a group-project assessment. All Study Hub activities for this course are individually completable.
 
-### BMB831 authored course complete
+### BMB831 study sequence
 
 - **BMB831 — Biostatistics in R II**
   - 9 complete trilingual modules
@@ -65,11 +65,11 @@ BMB830 does not include a group project, role allocation, collaborative submissi
   - biological interpretation through identifier mapping, universes, enrichment, pathways, networks, redundancy, and circularity checks
   - publication appraisal and a persistent ten-section individual English-report studio
   - 144 stable objective-bank questions
-  - 18 editable deterministic base-R laboratories
+  - 30 editable base-R laboratories plus a [paired proteomics exercise and self-study guide](docs/bmb831-study.md)
   - [four public source contracts](docs/public-omics-snapshots.md) for Bioconductor airway, GEO GSE305298, UCSC Xena and ProteomeXchange PXD000001
-  - conservative public audit: 14 covered, 1 partial attendance requirement, and 0 academic-content gaps
+  - internal mapping to the public syllabus with separate checks for practical readiness
 
-Synthea does not define the BMB831 curriculum and is never described as real-patient or omics evidence. Public datasets are registered as identifiable sources rather than bundled as mutable remote content. The application is academically complete against the active public description, but it cannot certify the official 80% tutorial participation threshold, reproduce private itslearning exercises or grading rubrics, or assign an official grade.
+Synthea does not define the BMB831 curriculum and is never described as real-patient or omics evidence. Public datasets are registered as identifiable sources rather than bundled as mutable remote content. The public description gives broad objectives. The application cannot certify the official 80% tutorial participation threshold, reproduce private itslearning exercises or grading rubrics, or assign an official grade.
 
 ### Registered first-semester courses
 
@@ -263,4 +263,4 @@ tests/              # Unit, content-integrity, localization, persistence, and UI
 
 ## Development status
 
-Active development. DM857 and DM847 provide authored course sequences. DM857 requires local Python for file, scientific and testing labs and independent project practice. DM847 also needs independent coding practice and real-data validation before using it as a sole study resource. BMB830 contains twelve complete modules covering foundations through an individual high-dimensional proteomics case. BMB831 is authored-course complete with nine modules covering advanced omics analysis, public-source workflow contracts, protein characterization, biological interpretation, publication appraisal, and a persistent individual English-report studio. Only official attendance certification and equivalence with private itslearning materials remain outside the application's evidence model. Course-wide export and automated profile backups remain under development.
+Active development. DM857 and DM847 provide authored course sequences. DM857 requires local Python for file, scientific and testing labs and independent project practice. DM847 also needs independent coding practice and real-data validation before using it as a sole study resource. BMB830 contains twelve complete modules covering foundations through an individual high-dimensional proteomics case. BMB831 has nine modules covering advanced omics analysis, public-source workflow contracts, protein characterization, biological interpretation, publication appraisal, and a persistent individual English-report studio. Independent work on real assay files and specialist tools is still needed for BMB831. Course-wide export and automated profile backups remain under development.

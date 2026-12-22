@@ -279,6 +279,87 @@ adjusted=0.005,0.025,0.067,0.250,0.800""",
                 "G1 og G2 opfylder både FDR-kriteriet og størrelsestærsklen. G4 har en stor effekt i eksemplet, men utilstrækkelig statistisk evidens.",
             ),
         ),
+        (
+            "m03.e03",
+            (
+                "Retina y pseudobulk por donante",
+                "Retina and donor pseudobulk",
+                "Retina og pseudobulk pr. donor",
+            ),
+            (
+                "Seis núcleos simulados del mismo tipo celular. ¿Cuántas réplicas hay por condición?",
+                "Six simulated nuclei of one cell type. How many replicates per condition?",
+                "Seks simulerede kerner af samme celletype. Hvor mange replikater pr. gruppe?",
+            ),
+            (
+                (
+                    "Suma conteos crudos por donante dentro del tipo celular y la condición. Aquí cada donante aporta una condición.",
+                    "Sum raw counts per donor within cell type and condition. Each donor has one condition here.",
+                    "Summér rå tællinger pr. donor inden for celletype og gruppe. Her har hver donor én gruppe.",
+                ),
+                (
+                    "Compara el rango con el número de columnas del diseño. Sustituye batch por group y repite.",
+                    "Compare rank with the number of design columns. Replace batch with group and rerun.",
+                    "Sammenlign rang med antal designkolonner. Erstat batch med group og gentag.",
+                ),
+            ),
+            r"""counts <- rbind(g1=c(1,2,4,5,6,7), g2=c(2,3,4,1,1,2))
+donor <- c("A","A","B","C","C","D")
+pb <- t(rowsum(t(counts), donor))
+meta <- data.frame(group=c("C","C","T","T"), batch=c(1,2,1,2),
+                   row.names=c("A","B","C","D"))
+stopifnot(identical(colnames(pb), rownames(meta)), sum(pb)==sum(counts))
+X <- model.matrix(~ batch + group, meta)
+cat(sprintf("donors=%d g1_C=%d rank=%d/%d", ncol(pb), pb["g1","C"],
+            qr(X)$rank, ncol(X)))
+""",
+            "donors=4 g1_C=11 rank=3/3",
+            (
+                "Dos donantes por grupo. Con lote confundido el rango cae a 2/3 y no se separan efectos. Incluso con rango completo queda un grado de libertad residual. No compares sumas sin normalizar.",
+                "Two donors per group. Confounded batch drops rank to 2/3 and prevents separating effects. Even full rank leaves one residual degree of freedom. Raw totals need normalization before comparison.",
+                "To donorer pr. gruppe. Sammenfald mellem batch og gruppe giver rang 2/3 og uadskillelige effekter. Selv fuld rang giver én residualfrihedsgrad. Normalisér før sammenligning.",
+            ),
+        ),
+        (
+            "m03.e04",
+            (
+                "Auditar NA en DESeq2",
+                "Audit DESeq2 missing values",
+                "Undersøg NA i DESeq2",
+            ),
+            (
+                "¿Qué filas del resultado simulado se pueden priorizar?",
+                "Which simulated result rows can be prioritised?",
+                "Hvilke simulerede resultater kan prioriteres?",
+            ),
+            (
+                (
+                    "DESeq2 modela conteos con una binomial negativa. Reserva VST para PCA. Declara el contraste y alpha en results().",
+                    "DESeq2 models counts with a negative binomial. Reserve VST for PCA. Specify contrast and alpha in results().",
+                    "DESeq2 modellerer tællinger med en negativ binomialfordeling. Brug VST til PCA. Angiv kontrast og alpha i results().",
+                ),
+                (
+                    "Separa media cero, p ausente y solo padj ausente. Conserva todas las filas.",
+                    "Separate zero mean, missing p and missing padj only. Keep all rows.",
+                    "Adskil nulmiddelværdi, manglende p og kun manglende padj. Bevar alle rækker.",
+                ),
+            ),
+            r"""baseMean <- c(0,30,1,90,120)
+pvalue <- c(NA,NA,0.2,0.001,0.6)
+padj <- c(NA,NA,NA,0.002,0.6)
+log2FC <- c(NA,3,2,-1.5,0.2)
+flag <- ifelse(baseMean == 0, "zero", ifelse(is.na(pvalue), "check",
+        ifelse(is.na(padj), "filtered", "tested")))
+hit <- is.finite(padj) & padj < 0.05 & is.finite(log2FC) & abs(log2FC) >= 1
+cat(paste(flag, collapse=","), "priority", which(hit))
+""",
+            "zero,check,filtered,tested,tested priority 4",
+            (
+                "Con ajustes por defecto verifica filtrado independiente si existe p pero falta padj. Si falta p con media positiva, revisa distancias de Cook. NA no implica ausencia de efecto. El corte adicional de magnitud prioriza sin garantizar la misma FDR del subconjunto.",
+                "With defaults, verify independent filtering when only padj is missing. For missing p with positive mean inspect Cook’s distances. NA cannot establish no effect. The extra magnitude cutoff prioritises without guaranteeing the same subset FDR.",
+                "Kontrollér uafhængig filtrering ved manglende padj alene under standardindstillinger. Ved positivt gennemsnit og manglende p undersøges Cooks afstande. NA udelukker ikke effekt. Ekstra effektkrav garanterer ikke samme FDR i delmængden.",
+            ),
+        ),
     ),
     practices=(
         (
@@ -430,9 +511,9 @@ adjusted=0.005,0.025,0.067,0.250,0.800""",
                 ),
             ),
             _t(
-                "mark_results <- function(tab, alpha = 0.05, min_effect = 1) { tab$padj <- p.adjust(tab$pvalue, method = 'BH'); tab$selected <- tab$padj < alpha & abs(tab$log2fc) >= min_effect; tab }",
-                "mark_results <- function(tab, alpha = 0.05, min_effect = 1) { tab$padj <- p.adjust(tab$pvalue, method = 'BH'); tab$selected <- tab$padj < alpha & abs(tab$log2fc) >= min_effect; tab }",
-                "mark_results <- function(tab, alpha = 0.05, min_effect = 1) { tab$padj <- p.adjust(tab$pvalue, method = 'BH'); tab$selected <- tab$padj < alpha & abs(tab$log2fc) >= min_effect; tab }",
+                "mark_results <- function(tab, alpha = 0.05, min_effect = 1) { tab$padj <- p.adjust(tab$pvalue, method = 'BH'); tab$selected <- is.finite(tab$padj) & is.finite(tab$log2fc) & tab$padj < alpha & abs(tab$log2fc) >= min_effect; tab }",
+                "mark_results <- function(tab, alpha = 0.05, min_effect = 1) { tab$padj <- p.adjust(tab$pvalue, method = 'BH'); tab$selected <- is.finite(tab$padj) & is.finite(tab$log2fc) & tab$padj < alpha & abs(tab$log2fc) >= min_effect; tab }",
+                "mark_results <- function(tab, alpha = 0.05, min_effect = 1) { tab$padj <- p.adjust(tab$pvalue, method = 'BH'); tab$selected <- is.finite(tab$padj) & is.finite(tab$log2fc) & tab$padj < alpha & abs(tab$log2fc) >= min_effect; tab }",
             ),
             _t(
                 "La función conserva todas las hipótesis y separa control de error de relevancia mínima.",
