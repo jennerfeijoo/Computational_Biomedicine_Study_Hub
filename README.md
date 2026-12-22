@@ -20,7 +20,7 @@ Abre **Abrir-Study-Hub.cmd** con doble clic. Consulta la [guía de Windows](GUIA
 ### Completed course content
 
 - **DM857 — Introduction to Programming**
-  - 14 complete modules
+  - 14 modules with [Python practice and Sandpile oral rehearsal](docs/dm857-study.md)
   - Python foundations, control flow, functions, data structures, recursion, trees, abstract data types, object-oriented programming, scientific libraries, testing, debugging, and software quality
   - persistent five-milestone project-and-report preparation workflow
 - **DM847 — Introduction to Bioinformatics**
@@ -263,4 +263,4 @@ tests/              # Unit, content-integrity, localization, persistence, and UI
 
 ## Development status
 
-Active development. DM857 and DM847 provide authored course sequences. DM847 also needs independent coding practice and real-data validation before using it as a sole study resource. BMB830 contains twelve complete modules covering foundations through an individual high-dimensional proteomics case. BMB831 is authored-course complete with nine modules covering advanced omics analysis, public-source workflow contracts, protein characterization, biological interpretation, publication appraisal, and a persistent individual English-report studio. Only official attendance certification and equivalence with private itslearning materials remain outside the application's evidence model. Course-wide export and automated profile backups remain under development.
+Active development. DM857 and DM847 provide authored course sequences. DM857 requires local Python for file, scientific and testing labs and independent project practice. DM847 also needs independent coding practice and real-data validation before using it as a sole study resource. BMB830 contains twelve complete modules covering foundations through an individual high-dimensional proteomics case. BMB831 is authored-course complete with nine modules covering advanced omics analysis, public-source workflow contracts, protein characterization, biological interpretation, publication appraisal, and a persistent individual English-report studio. Only official attendance certification and equivalence with private itslearning materials remain outside the application's evidence model. Course-wide export and automated profile backups remain under development.

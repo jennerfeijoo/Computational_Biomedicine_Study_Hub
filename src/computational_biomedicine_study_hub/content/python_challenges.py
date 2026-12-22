@@ -152,6 +152,196 @@ def _case(
 _CHALLENGES: tuple[LocalizedPythonChallenge, ...] = (
     LocalizedPythonChallenge(
         course_code="DM857",
+        module_id="dm857.m04",
+        exercise_id="m04.p02",
+        starter_code="def square(value: float) -> float:\n    # completa aquí",
+        objective_ids=("m04.o3",),
+        visible_cases=(
+            _case(
+                "basic",
+                (
+                    "Devuelve el cuadrado.",
+                    "Return the square.",
+                    "Returnér kvadratet.",
+                ),
+                "assert square(3) == 9",
+            ),
+        ),
+        hidden_cases=(
+            _case(
+                "boundary",
+                (
+                    "Caso límite.",
+                    "Boundary case.",
+                    "Grænsetilfælde.",
+                ),
+                "assert square(-1.5) == 2.25",
+            ),
+            _case(
+                "variation",
+                (
+                    "Variante del problema.",
+                    "Problem variation.",
+                    "Variant af opgaven.",
+                ),
+                "assert square(0) == 0",
+            ),
+        ),
+    ),
+    LocalizedPythonChallenge(
+        course_code="DM857",
+        module_id="dm857.m05",
+        exercise_id="m05.p04",
+        starter_code="def count_hyphens(text: str) -> int:\n    # completa",
+        objective_ids=("m05.o3",),
+        visible_cases=(
+            _case(
+                "basic",
+                (
+                    "Cuenta los guiones.",
+                    "Count hyphens.",
+                    "Tæl bindestreger.",
+                ),
+                "assert count_hyphens('A-B-C') == 2",
+            ),
+        ),
+        hidden_cases=(
+            _case(
+                "boundary",
+                (
+                    "Caso límite.",
+                    "Boundary case.",
+                    "Grænsetilfælde.",
+                ),
+                "assert count_hyphens('---') == 3",
+            ),
+            _case(
+                "variation",
+                (
+                    "Variante del problema.",
+                    "Problem variation.",
+                    "Variant af opgaven.",
+                ),
+                "assert count_hyphens('') == 0",
+            ),
+        ),
+    ),
+    LocalizedPythonChallenge(
+        course_code="DM857",
+        module_id="dm857.m06",
+        exercise_id="m06.p04",
+        starter_code="def clone(values):\n    # completa",
+        objective_ids=("m06.o2",),
+        visible_cases=(
+            _case(
+                "basic",
+                (
+                    "Crea otra lista.",
+                    "Make a distinct list.",
+                    "Lav en ny liste.",
+                ),
+                "a = [1, 2]\nb = clone(a)\nassert b == [1, 2] and b is not a",
+            ),
+        ),
+        hidden_cases=(
+            _case(
+                "boundary",
+                (
+                    "Caso límite.",
+                    "Boundary case.",
+                    "Grænsetilfælde.",
+                ),
+                "a = [[]]\nb = clone(a)\nassert b is not a and b[0] is a[0]",
+            ),
+            _case(
+                "variation",
+                (
+                    "Variante del problema.",
+                    "Problem variation.",
+                    "Variant af opgaven.",
+                ),
+                "a = []\nb = clone(a)\nb.append(1)\nassert a == []",
+            ),
+        ),
+    ),
+    LocalizedPythonChallenge(
+        course_code="DM857",
+        module_id="dm857.m06",
+        exercise_id="m06.p07",
+        starter_code="def indexed(values):\n    # completa",
+        objective_ids=("m06.o4",),
+        visible_cases=(
+            _case(
+                "basic",
+                (
+                    "Empareja posiciones y valores.",
+                    "Pair positions and values.",
+                    "Par indeks og værdier.",
+                ),
+                "assert list(indexed(['a', 'b'])) == [(0, 'a'), (1, 'b')]",
+            ),
+        ),
+        hidden_cases=(
+            _case(
+                "boundary",
+                (
+                    "Caso límite.",
+                    "Boundary case.",
+                    "Grænsetilfælde.",
+                ),
+                "assert list(indexed([])) == []",
+            ),
+            _case(
+                "variation",
+                (
+                    "Variante del problema.",
+                    "Problem variation.",
+                    "Variant af opgaven.",
+                ),
+                "assert list(indexed([7, 7])) == [(0, 7), (1, 7)]",
+            ),
+        ),
+    ),
+    LocalizedPythonChallenge(
+        course_code="DM857",
+        module_id="dm857.m10",
+        exercise_id="m10.p04",
+        starter_code="def count_leaves(node):\n    pass",
+        objective_ids=("m10.o5",),
+        visible_cases=(
+            _case(
+                "basic",
+                (
+                    "Cuenta hojas en diccionarios con children opcional.",
+                    "Count leaves in dictionaries with optional children.",
+                    "Tæl blade i ordbøger med valgfri children.",
+                ),
+                "assert count_leaves({'children': [{}, {}]}) == 2",
+            ),
+        ),
+        hidden_cases=(
+            _case(
+                "boundary",
+                (
+                    "Caso límite.",
+                    "Boundary case.",
+                    "Grænsetilfælde.",
+                ),
+                "assert count_leaves({'children': []}) == 1",
+            ),
+            _case(
+                "variation",
+                (
+                    "Variante del problema.",
+                    "Problem variation.",
+                    "Variant af opgaven.",
+                ),
+                "assert count_leaves({'children': [{}, {'children': [{}, {}]}]}) == 3",
+            ),
+        ),
+    ),
+    LocalizedPythonChallenge(
+        course_code="DM857",
         module_id="dm857.m07",
         exercise_id="m07.p04",
         starter_code="def unique_count(values):\n    pass",
