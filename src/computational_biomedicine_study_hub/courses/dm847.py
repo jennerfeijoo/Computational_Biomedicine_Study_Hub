@@ -8,7 +8,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QScrollArea,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -21,12 +20,9 @@ from ..i18n import (
     AppLocale,
     MessageKey,
     Translator,
-    UiCopyKey,
-    ui_text,
 )
 from ..learning.progress_service import ObjectiveAttemptRecorder
 from ..ui.pages.module_reader_page import ModuleReaderPage
-from ..ui.widgets import ObjectiveAssessmentWidget
 from .models import CourseRegistration
 
 _DEFAULT_PROGRESS_RECORDER: ObjectiveAttemptRecorder | None = None
@@ -49,46 +45,13 @@ class DM847ModuleReaderPage(ModuleReaderPage):
         translator: Translator,
         progress_recorder: ObjectiveAttemptRecorder | None,
     ) -> None:
-        self._objective_links = bundle.objective_links
-        self._progress_recorder = progress_recorder if self._objective_links is not None else None
         super().__init__(
             bundle.module,
             objective_question_bank=bundle.objective_question_bank,
+            progress_recorder=progress_recorder,
             show_context_bar=False,
             translator=translator,
         )
-
-    def _build_assessment_tab(self) -> QScrollArea:
-        """Render only questions participating in the active evaluator."""
-
-        body = self._scroll_body()
-        layout = body.layout()
-        assert isinstance(layout, QVBoxLayout)
-
-        if self._objective_question_bank:
-            objective_heading = self._subheading(
-                ui_text(self._translator.locale, UiCopyKey.MODULE_OBJECTIVE_SECTION)
-            )
-            objective_heading.setObjectName("objectiveAssessmentSectionTitle")
-            layout.addWidget(objective_heading)
-            notice = self._label(
-                self._translator.text(MessageKey.MODULE_ASSESSMENT_NOTICE),
-                "moduleSectionNotice",
-            )
-            layout.addWidget(notice)
-            layout.addWidget(
-                ObjectiveAssessmentWidget(
-                    self._objective_question_bank,
-                    locale=self._translator.locale,
-                    course_code=self._module.course_code,
-                    module_id=self._module.module_id,
-                    objective_links=self._objective_links,
-                    progress_recorder=self._progress_recorder,
-                )
-            )
-
-        layout.addStretch(1)
-        return self._scroll_area(body, "moduleAssessmentScroll")
 
 
 class DM847Page(QWidget):

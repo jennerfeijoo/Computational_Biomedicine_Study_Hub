@@ -13,6 +13,9 @@ from functools import lru_cache
 from typing import Any, TypeAlias
 from uuid import uuid4
 
+from ..content.bank_links import bank_links_for_module, linked_supplements
+from ..content.bmb830 import LOCALIZED_BUNDLES as BMB830_LOCALIZED_BUNDLES
+from ..content.bmb831 import LOCALIZED_BUNDLES as BMB831_LOCALIZED_BUNDLES
 from ..content.dm847 import LOCALIZED_BUNDLES as DM847_LOCALIZED_BUNDLES
 from ..content.dm857 import LOCALIZED_BUNDLES as DM857_LOCALIZED_BUNDLES
 from ..content.models import AssessmentItem, LearningModule, PracticeExercise
@@ -414,12 +417,17 @@ def authored_review_candidates(
     """Index authored objective-bank questions by explicit objective identity."""
 
     indexed: dict[ReviewObjectiveKey, list[ReviewQuestionCandidate]] = {}
-    for localized_bundle in (*DM847_LOCALIZED_BUNDLES, *DM857_LOCALIZED_BUNDLES):
+    for localized_bundle in (
+        *DM847_LOCALIZED_BUNDLES,
+        *DM857_LOCALIZED_BUNDLES,
+        *BMB830_LOCALIZED_BUNDLES,
+        *BMB831_LOCALIZED_BUNDLES,
+    ):
         bundle = localized_bundle.materialize(locale)
-        links = bundle.objective_links
+        links = bank_links_for_module(bundle.module.module_id)
         if links is None:
             continue
-        for item in bundle.objective_question_bank:
+        for item in (*bundle.objective_question_bank, *linked_supplements(bundle.module, locale)):
             objective_ids = links.objectives_for(item.item_id)
             if not objective_ids:
                 continue

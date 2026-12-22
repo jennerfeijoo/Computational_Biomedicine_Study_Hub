@@ -5,9 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 
-from ..content.dm847 import LOCALIZED_BUNDLES as DM847_LOCALIZED_BUNDLES
-from ..content.dm857 import LOCALIZED_BUNDLES as DM857_LOCALIZED_BUNDLES
 from ..i18n.locales import AppLocale
+from .module_catalog import modules_for_locale
 
 ObjectiveCatalogKey = tuple[str, str, str]
 
@@ -36,8 +35,7 @@ def authored_objective_catalog(
     """Build a localized catalog without inferring or rewriting authored objectives."""
 
     catalog: dict[ObjectiveCatalogKey, ObjectiveDescriptor] = {}
-    for localized_bundle in (*DM847_LOCALIZED_BUNDLES, *DM857_LOCALIZED_BUNDLES):
-        module = localized_bundle.materialize(locale).module
+    for module in modules_for_locale(locale):
         for objective in module.objectives:
             descriptor = ObjectiveDescriptor(
                 course_code=module.course_code,

@@ -17,7 +17,7 @@ def make_settings(path: Path) -> QSettings:
     return QSettings(str(path), QSettings.Format.IniFormat)
 
 
-def test_settings_page_preserves_stored_model_and_allows_any_installed_model(
+def test_settings_page_preserves_stored_model_and_excludes_embeddings(
     qapp: QApplication,
     tmp_path: Path,
 ) -> None:
@@ -35,7 +35,8 @@ def test_settings_page_preserves_stored_model_and_allows_any_installed_model(
     selector = page.findChild(QComboBox, "ollamaModelSelector")
     assert selector is not None
     assert selector.isEnabled()
-    assert selector.count() == 3
+    assert selector.count() == 2
+    assert selector.findText("qwen3-embedding:0.6b") == -1
     assert page.selected_model == "ornith:9b"
     assert page.status_text == "Conectado automáticamente con ornith:9b."
 

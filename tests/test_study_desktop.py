@@ -82,6 +82,9 @@ def test_course_tabs_oral_guides_and_r_work_survive_reopening(desktop):
     for i in range(47):
         selector.setCurrentIndex(i)
         assert f"Exercise {selector.currentData()}" in viewer.toPlainText()
+        assert not solutions.isChecked()
+        assert "Solution" not in viewer.toPlainText().splitlines()
+        solutions.click()
         assert "Solution" in viewer.toPlainText()
         assert "CautionSolution" not in viewer.toPlainText()
     draft.setPlainText("limma workflow")
@@ -90,6 +93,7 @@ def test_course_tabs_oral_guides_and_r_work_survive_reopening(desktop):
     assert "eBayes" not in viewer.toPlainText().split("Checkpoint")[-1]
     selector.setCurrentIndex(0)
     assert not draft.toPlainText() and not checked.isChecked()
+    assert solutions.isChecked()
     selector.setCurrentIndex(46)
     window.close()
     restored = desktop()._stack.currentWidget()

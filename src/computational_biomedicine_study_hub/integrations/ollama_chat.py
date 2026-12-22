@@ -10,16 +10,30 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from math import isfinite
+from urllib.parse import urlsplit
 
 from .ollama import (
     JsonObject,
     JsonTransport,
+    OllamaClient,
     OllamaConfig,
+    OllamaConnectionError,
+    OllamaModel,
     OllamaProtocolError,
     UrllibJsonTransport,
 )
 
 DEFAULT_CHAT_MODEL = "qwen3.5:9b-q8_0"
+
+
+def _installed_fallback(config: OllamaConfig, transport: JsonTransport) -> str:
+    """Stay on loopback and use only known installed chat models, without pulling."""
+    host = urlsplit(config.normalized_base_url()).hostname
+    if host not in {"localhost", "127.0.0.1", "::1"}:
+        return ""
+    models = OllamaClient(config, transport).list_models()
+    names = {model.name for model in models if not model.is_embedding}
+    return next((m for m in (DEFAULT_CHAT_MODEL, "qwen3:14b", "qwen3:8b") if m in names), "")
 
 
 class ChatRole(StrEnum):
@@ -125,11 +139,26 @@ class OllamaChatClient:
         if format_schema is not None:
             payload["format"] = format_schema
 
-        response = self._transport.post(
-            self._endpoint("chat"),
-            payload,
-            timeout=self.config.generation_timeout_seconds,
-        )
+        if OllamaModel(normalized_model).is_embedding:
+            normalized_model = _installed_fallback(self.config, self._transport)
+            if not normalized_model:
+                raise OllamaProtocolError("Select an installed chat model in Settings.")
+            payload["model"] = normalized_model
+        try:
+            response = self._transport.post(
+                self._endpoint("chat"), payload, timeout=self.config.generation_timeout_seconds
+            )
+        except OllamaConnectionError as exc:
+            if normalized_model != DEFAULT_CHAT_MODEL or "http 404" not in str(exc).casefold():
+                raise
+            installed = _installed_fallback(self.config, self._transport)
+            if not installed or installed == normalized_model:
+                raise
+            normalized_model = installed
+            payload = {**payload, "model": installed}
+            response = self._transport.post(
+                self._endpoint("chat"), payload, timeout=self.config.generation_timeout_seconds
+            )
         return self._parse_response(response, requested_model=normalized_model)
 
     def _parse_response(

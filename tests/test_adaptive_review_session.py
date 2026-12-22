@@ -218,9 +218,13 @@ def test_authored_question_catalog_exposes_only_explicit_bank_links() -> None:
 
     assert key in catalog
     assert catalog[key]
-    assert all(candidate.item_id.startswith("dm847.m01.bank.") for candidate in catalog[key])
+    assert {candidate.item_id for candidate in catalog[key]} == {
+        "dm847.m01.bank.011",
+        "dm847.m01.transfer.m01.o1",
+    }
     assert all("m01.o1" in candidate.objective_ids for candidate in catalog[key])
-    assert ("DM857", "dm857.m07", "m07.o1") not in catalog
+    assert ("DM857", "dm857.m07", "m07.o1") in catalog
+    assert ("DM857", "dm857.m07", "m07.retired") not in catalog
 
 
 def test_authored_programming_catalog_uses_challenge_objective_mappings() -> None:

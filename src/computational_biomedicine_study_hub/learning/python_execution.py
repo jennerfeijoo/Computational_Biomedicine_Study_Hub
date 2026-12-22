@@ -74,15 +74,9 @@ class OutputLimitExceeded(RuntimeError):
     pass
 
 class LimitedBuffer(io.StringIO):
-    def __init__(self, maximum):
-        super().__init__()
-        self.maximum = maximum
-
     def write(self, value):
         text = str(value)
-        remaining = self.maximum - len(self.getvalue())
-        if remaining <= 0:
-            raise OutputLimitExceeded()
+        remaining = limit - stdout.tell() - stderr.tell()
         if len(text) > remaining:
             super().write(text[:remaining])
             raise OutputLimitExceeded()
@@ -115,8 +109,8 @@ namespace = {
     "__builtins__": safe_builtins,
     "__name__": "__main__",
 }
-stdout = LimitedBuffer(limit)
-stderr = LimitedBuffer(limit)
+stdout = LimitedBuffer()
+stderr = LimitedBuffer()
 status = "ok"
 
 try:
@@ -189,7 +183,9 @@ class PythonExecutionResult:
 
         if self.expected_output is None:
             return None
-        return normalize_output(self.stdout) == normalize_output(self.expected_output)
+        return self.status is ExecutionStatus.PASSED and normalize_output(
+            self.stdout
+        ) == normalize_output(self.expected_output)
 
 
 class PythonCodeRunner(Protocol):
@@ -243,10 +239,12 @@ def validate_python_source(source: str) -> None:
         raise PythonPolicyError(f"Python source cannot exceed {_MAX_SOURCE_LENGTH} characters.")
     try:
         tree = ast.parse(source, mode="exec")
+        _PolicyVisitor().visit(tree)
     except SyntaxError as exc:
         detail = exc.msg or "invalid syntax"
-        raise PythonPolicyError(f"Syntax error: {detail}.") from exc
-    _PolicyVisitor().visit(tree)
+        raise PythonPolicyError(f"Syntax error at line {exc.lineno}: {detail}.") from exc
+    except RecursionError as exc:
+        raise PythonPolicyError("The expression is too deeply nested to check.") from exc
 
 
 def can_execute_python(source: str) -> bool:
@@ -262,12 +260,7 @@ def can_execute_python(source: str) -> bool:
 def normalize_output(value: str) -> str:
     """Normalize outer blank lines and trailing whitespace only."""
 
-    lines = value.splitlines()
-    while lines and not lines[0].strip():
-        lines.pop(0)
-    while lines and not lines[-1].strip():
-        lines.pop()
-    return "\n".join(line.rstrip() for line in lines)
+    return "\n".join(line.rstrip() for line in value.splitlines()).strip("\n")
 
 
 class PythonSubprocessRunner:
@@ -296,6 +289,8 @@ class PythonSubprocessRunner:
                 self._executable,
                 "-I",
                 "-S",
+                "-X",
+                "utf8",
                 "-c",
                 _HARNESS,
                 str(source_path),
@@ -379,7 +374,6 @@ class PythonSubprocessRunner:
             for key in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP")
             if (value := os.environ.get(key)) is not None
         }
-        environment.update({"PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"})
         return environment
 
     @staticmethod

@@ -157,7 +157,7 @@ class OllamaTutorChatRunner:
             messages,
             model=model or DEFAULT_CHAT_MODEL,
             temperature=self._temperature(mode),
-            think=True,
+            think=False,
             format_schema=MENTOR_RESPONSE_SCHEMA,
             num_ctx=self._positive_setting(self.NUM_CTX_KEY, self.DEFAULT_NUM_CTX),
             num_predict=self._positive_setting(

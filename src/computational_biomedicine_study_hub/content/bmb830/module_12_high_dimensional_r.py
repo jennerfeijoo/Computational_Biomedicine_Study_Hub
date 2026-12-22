@@ -4,16 +4,84 @@ from __future__ import annotations
 
 from .module_12_high_dimensional_text import tr
 
-R_DATA = 'n <- 48\np <- 240\npatient_id <- sprintf("P%02d", seq_len(n))\ndisease <- factor(rep(c("control", "case"), each = n / 2))\nbatch <- factor(rep(c("B1", "B2"), times = n / 2))\nrow_effect <- seq(-0.6, 0.6, length.out = n)\nfeature_effect <- seq(-0.4, 0.4, length.out = p)\nx <- 100 + outer(row_effect, feature_effect, "+")\nx[disease == "case", 1:12] <- x[disease == "case", 1:12] + 10\nx[batch == "B2", 13:42] <- x[batch == "B2", 13:42] + 14\nx[seq(1, n, by = 2), 221:224] <- NA\nx[seq(3, n, by = 6), 5:20] <- NA\nx[, 240] <- 100\ncolnames(x) <- sprintf("protein_%03d", seq_len(p))\nrownames(x) <- patient_id\nmetadata <- data.frame(patient_id, disease, batch, row.names = patient_id)\n'
+R_DATA = """n <- 48
+p <- 240
+patient_id <- sprintf("P%02d", seq_len(n))
+disease <- factor(rep(c("control", "case"), each = n / 2))
+batch <- factor(rep(c("B1", "B2"), times = n / 2))
+set.seed(830)
+row_effect <- rnorm(n, sd = 0.15)
+feature_effect <- seq(-0.4, 0.4, length.out = p)
+noise <- matrix(rnorm(n * p, sd = 1.5), nrow = n)
+x <- 100 + outer(row_effect, feature_effect, "+") + noise
+x[disease == "case", 1:12] <- x[disease == "case", 1:12] + 10
+x[batch == "B2", 13:42] <- x[batch == "B2", 13:42] + 14
+x[seq(1, n, by = 2), 221:224] <- NA
+x[seq(3, n, by = 6), 5:20] <- NA
+x[, 240] <- 100
+colnames(x) <- sprintf("protein_%03d", seq_len(p))
+rownames(x) <- patient_id
+metadata <- data.frame(patient_id, disease, batch, row.names = patient_id)
+"""
+
+_QC = """stopifnot(identical(rownames(x), rownames(metadata)))
+feature_missing <- colMeans(is.na(x))
+feature_sd <- apply(x, 2, sd, na.rm = TRUE)
+keep <- feature_missing <= 0.20 & is.finite(feature_sd) & feature_sd > 0
+filtered <- x[, keep, drop = FALSE]
+for (j in seq_len(ncol(filtered))) {
+  filtered[is.na(filtered[, j]), j] <- median(filtered[, j], na.rm = TRUE)
+}
+log_matrix <- log2(filtered)
+"""
+
+_AUDIT = r"""scaled <- scale(log_matrix)
+fit <- prcomp(scaled, center = FALSE, scale. = FALSE, rank. = 5)
+cat("patients=", nrow(x), "\n", sep = "")
+cat("features_raw=", ncol(x), "\n", sep = "")
+cat("missing_cells=", sum(is.na(x)), "\n", sep = "")
+cat("features_retained=", ncol(filtered), "\n", sep = "")
+cat("p_gt_n=", ncol(x) > nrow(x), "\n", sep = "")
+cat("missing_after=", sum(is.na(filtered)), "\n", sep = "")
+cat("pca_scores=", paste(dim(fit$x), collapse = "x"), sep = "")
+"""
+
+_SPLIT = """validation <- seq(1, n, by = 5)
+training <- setdiff(seq_len(n), validation)
+x <- x[training, , drop = FALSE]
+metadata <- metadata[training, , drop = FALSE]
+"""
+
+_SCREENING = r"""fit <- prcomp(log_matrix, center = TRUE, scale. = TRUE, rank. = 3)
+pc1 <- fit$x[, 1]
+disease_numeric <- as.integer(metadata$disease == "case")
+batch_numeric <- as.integer(metadata$batch == "B2")
+batch_corr <- abs(cor(pc1, batch_numeric))
+disease_corr <- abs(cor(pc1, disease_numeric))
+pc1_metadata <- if (batch_corr > disease_corr) "batch" else "disease"
+standardised_difference <- function(values, groups) {
+  abs(diff(tapply(values, groups, mean))) / sd(values)
+}
+scores <- apply(log_matrix, 2, standardised_difference, groups = metadata$disease)
+top10 <- names(sort(scores, decreasing = TRUE))[1:10]
+signal_ids <- sprintf("protein_%03d", 1:12)
+uses_validation <- any(rownames(log_matrix) %in% patient_id[validation])
+cat("pc1_metadata=", pc1_metadata, "\n", sep = "")
+cat(sprintf("abs_corr_batch=%.3f\nabs_corr_disease=%.3f\n", batch_corr, disease_corr))
+cat("top10_true_signal=", sum(top10 %in% signal_ids), "\n", sep = "")
+cat("validation_rows=", length(validation), "\n", sep = "")
+cat("ranking_uses_validation=", uses_validation, sep = "")
+"""
+
 
 EXAMPLES = (
     (
         "m12.e01",
         tr("Auditoría y preprocesamiento", "Audit and preprocessing", "Revision og forbehandling"),
         tr(
-            "Audita 48 pacientes y 240 proteínas; filtra >20% de ausencia o varianza cero, imputa medianas, aplica log2, escala y calcula PCA.",
-            "Audit 48 patients and 240 proteins; filter >20% missingness or zero variance, median-impute, log2-transform, scale, and run PCA.",
-            "Revidér 48 patienter og 240 proteiner; filtrér >20 % manglende værdier eller nulvarians, medianimputér, log2-transformér, skalér og udfør PCA.",
+            "Explora 48 pacientes y 240 proteínas sintéticas. Excluye las proteínas con más del 20 % de datos ausentes o varianza cero, imputa medianas, aplica log2, escala y calcula PCA.",
+            "Explore 48 synthetic patients and 240 proteins. Exclude proteins with over 20% missing values or zero variance, median-impute, log2-transform, scale, and run PCA.",
+            "Undersøg 48 syntetiske patienter og 240 proteiner. Fjern proteiner med over 20 % manglende værdier eller nulvarians, medianimputér, log2-transformér, skalér og udfør PCA.",
         ),
         (
             tr(
@@ -27,13 +95,12 @@ EXAMPLES = (
                 "Regler anvendes uden sygdomsetiketter.",
             ),
         ),
-        R_DATA
-        + 'stopifnot(identical(rownames(x), rownames(metadata)))\nfeature_missing <- colMeans(is.na(x))\nfeature_sd <- apply(x, 2, sd, na.rm = TRUE)\nkeep <- feature_missing <= 0.20 & feature_sd > 0\nfiltered <- x[, keep, drop = FALSE]\nfor (j in seq_len(ncol(filtered))) {\n  filtered[is.na(filtered[, j]), j] <- median(filtered[, j], na.rm = TRUE)\n}\nlog_matrix <- log2(filtered)\nscaled <- scale(log_matrix)\nfit <- prcomp(scaled, center = FALSE, scale. = FALSE, rank. = 5)\ncat("patients=", nrow(x), "\\n", sep = "")\ncat("features_raw=", ncol(x), "\\n", sep = "")\ncat("missing_cells=", sum(is.na(x)), "\\n", sep = "")\ncat("features_retained=", ncol(filtered), "\\n", sep = "")\ncat("p_gt_n=", ncol(x) > nrow(x), "\\n", sep = "")\ncat("missing_after=", sum(is.na(filtered)), "\\n", sep = "")\ncat("pca_scores=", paste(dim(fit$x), collapse = "x"), sep = "")\n',
-        "patients=48\nfeatures_raw=240\nmissing_cells=96\nfeatures_retained=235\np_gt_n=TRUE\nmissing_after=0\npca_scores=48x5",
+        R_DATA + _QC + _AUDIT,
+        "patients=48\nfeatures_raw=240\nmissing_cells=224\nfeatures_retained=235\np_gt_n=TRUE\nmissing_after=0\npca_scores=48x5",
         tr(
-            "El flujo conserva 235 características y produce cinco scores por paciente. Es una auditoría reproducible de datos sintéticos, no validación clínica.",
-            "The workflow retains 235 features and produces five scores per patient. It is a reproducible synthetic-data audit, not clinical validation.",
-            "Workflowet bevarer 235 features og producerer fem scores pr. patient. Det er en reproducerbar revision af syntetiske data, ikke klinisk validering.",
+            "Hay 24 × 4 + 8 × 16 = 224 valores ausentes. Al excluir cuatro proteínas con un 50 % de ausencias y una constante, quedan 235. Este PCA describe las 48 muestras sintéticas. Para predecir, primero separa los datos de validación.",
+            "There are 24 × 4 + 8 × 16 = 224 missing values. Removing four proteins with 50% missingness and one constant protein leaves 235. This PCA describes all 48 synthetic samples. For prediction, set validation data aside first.",
+            "Der er 24 × 4 + 8 × 16 = 224 manglende værdier. Fjern fire proteiner med 50 % manglende værdier og ét konstant protein, så er der 235 tilbage. Denne PCA beskriver alle 48 syntetiske prøver. Ved prædiktion skal valideringsdata først holdes adskilt.",
         ),
     ),
     (
@@ -50,23 +117,22 @@ EXAMPLES = (
         ),
         (
             tr(
-                "El efecto de lote afecta más proteínas que la señal de enfermedad.",
-                "The batch effect affects more proteins than the disease signal.",
-                "Batcheffekten påvirker flere proteiner end sygdomssignalet.",
+                "Reserva diez pacientes antes del filtrado, la imputación, el PCA y el cribado.",
+                "Set ten patients aside before filtering, imputation, PCA, and screening.",
+                "Hold ti patienter ude inden filtrering, imputering, PCA og screening.",
             ),
             tr(
-                "La validación no participa en el ranking.",
-                "Validation does not participate in ranking.",
-                "Validering deltager ikke i rangeringen.",
+                "Compara correlaciones absolutas porque el signo de PC1 puede invertirse. Usa los identificadores originales para comprobar la selección de proteínas tras el filtrado.",
+                "Compare absolute correlations because the sign of PC1 can flip. Use the original identifiers to check selected proteins after filtering.",
+                "Sammenlign absolutte korrelationer, da fortegnet på PC1 kan skifte. Kontrollér de valgte proteiner med de oprindelige identifikatorer efter filtrering.",
             ),
         ),
-        R_DATA
-        + 'for (j in seq_len(ncol(x))) {\n  x[is.na(x[, j]), j] <- median(x[, j], na.rm = TRUE)\n}\nfit <- prcomp(log2(x), center = TRUE, scale. = TRUE, rank. = 3)\npc1 <- fit$x[, 1]\ndisease_numeric <- as.integer(disease == "case")\nbatch_numeric <- as.integer(batch == "B2")\npc1_metadata <- if (abs(cor(pc1, batch_numeric)) > abs(cor(pc1, disease_numeric))) "batch" else "disease"\nvalidation <- seq(1, n, by = 5)\ntraining <- setdiff(seq_len(n), validation)\nstandardised_difference <- function(values, groups) {\n  abs(diff(tapply(values, groups, mean))) / sd(values)\n}\nscores <- apply(log2(x[training, , drop = FALSE]), 2, standardised_difference, groups = disease[training])\ntop10 <- order(scores, decreasing = TRUE)[1:10]\ncat("pc1_metadata=", pc1_metadata, "\\n", sep = "")\ncat("top10_true_signal=", sum(top10 %in% 1:12), "\\n", sep = "")\ncat("validation_rows=", length(validation), "\\n", sep = "")\ncat("ranking_uses_validation=FALSE", sep = "")\n',
-        "pc1_metadata=batch\ntop10_true_signal=10\nvalidation_rows=10\nranking_uses_validation=FALSE",
+        R_DATA + _SPLIT + _QC + _SCREENING,
+        "pc1_metadata=batch\nabs_corr_batch=0.983\nabs_corr_disease=0.046\ntop10_true_signal=10\nvalidation_rows=10\nranking_uses_validation=FALSE",
         tr(
-            "PC1 prioriza lote; el ranking recupera señal implantada usando entrenamiento. En datos reales, la verdad no se conoce y se requieren multiplicidad y validación externa.",
-            "PC1 prioritises batch; the ranking recovers implanted signal using training. In real data, truth is unknown and multiplicity control and external validation are required.",
-            "PC1 prioriterer batch; rangeringen genfinder indbygget signal ved brug af træning. I virkelige data er sandheden ukendt, og multiplicitetskontrol samt ekstern validering kræves.",
+            "En los 38 pacientes de entrenamiento, PC1 se asocia más con el lote (0,983) que con la enfermedad (0,046). Las diez proteínas seleccionadas contienen señal simulada. Aún falta evaluar el rendimiento en datos independientes y controlar la multiplicidad para hacer inferencia.",
+            "In the 38 training patients, PC1 is more strongly associated with batch (0.983) than disease (0.046). All ten selected proteins carry simulated signal. Performance still needs evaluation on independent data, and inference requires multiplicity control.",
+            "Hos de 38 patienter i træningssættet er PC1 stærkere forbundet med batch (0,983) end med sygdom (0,046). Alle ti udvalgte proteiner bærer simuleret signal. Ydeevnen skal stadig vurderes på uafhængige data, og inferens kræver korrektion for multiple test.",
         ),
     ),
 )

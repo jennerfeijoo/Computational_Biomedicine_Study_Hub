@@ -212,7 +212,11 @@ class OllamaSettingsPage(QWidget):
     def apply_probe_success(self, version: str, models_payload: object) -> None:
         """Display a successful connection result and preserve the user's model selection."""
         models = (
-            tuple(model for model in models_payload if isinstance(model, OllamaModel))
+            tuple(
+                model
+                for model in models_payload
+                if isinstance(model, OllamaModel) and not model.is_embedding
+            )
             if isinstance(models_payload, tuple)
             else ()
         )

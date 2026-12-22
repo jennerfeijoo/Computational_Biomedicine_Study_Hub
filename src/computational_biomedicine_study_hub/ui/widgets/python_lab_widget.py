@@ -27,7 +27,7 @@ from .python_lab_styles import PYTHON_LAB_STYLESHEET
 
 _STATUS_COPY = {
     ExecutionStatus.PASSED: LabCopyKey.STATUS_COMPLETED,
-    ExecutionStatus.OUTPUT_MISMATCH: LabCopyKey.STATUS_COMPLETED,
+    ExecutionStatus.OUTPUT_MISMATCH: LabCopyKey.STATUS_MISMATCH,
     ExecutionStatus.RUNTIME_ERROR: LabCopyKey.STATUS_RUNTIME_ERROR,
     ExecutionStatus.TIMED_OUT: LabCopyKey.STATUS_TIMED_OUT,
     ExecutionStatus.REJECTED: LabCopyKey.STATUS_REJECTED,
@@ -224,7 +224,8 @@ class PythonLabWidget(QFrame):
         self._stderr_heading.hide()
 
     def _render_result(self, result: PythonExecutionResult) -> None:
-        status = lab_text(self._locale, _STATUS_COPY[result.status])
+        key = LabCopyKey.STATUS_PASSED if result.output_matches else _STATUS_COPY[result.status]
+        status = lab_text(self._locale, key)
         self._status.setText(
             lab_text(
                 self._locale,

@@ -50,6 +50,16 @@ class OllamaModel:
     family: str = ""
     size_bytes: int = 0
 
+    @property
+    def is_embedding(self) -> bool:
+        """Exclude known vector encoders from the conversation selector."""
+        name = self.name.casefold().split("/")[-1]
+        return (
+            self.family.casefold() in {"bert", "nomic-bert", "bert-base"}
+            or "embed" in name
+            or name.startswith(("bge-", "all-minilm", "mxbai-embed"))
+        )
+
     @classmethod
     def from_api(cls, payload: JsonObject) -> OllamaModel:
         """Construct a model from the ``GET /api/tags`` response."""

@@ -12,6 +12,7 @@ from computational_biomedicine_study_hub.integrations import (
     JsonObject,
     OllamaChatClient,
     OllamaConfig,
+    OllamaConnectionError,
     OllamaProtocolError,
 )
 
@@ -110,6 +111,33 @@ def test_chat_accepts_an_explicit_model_and_generation_options() -> None:
 def test_chat_message_rejects_blank_content() -> None:
     with pytest.raises(ValueError, match="cannot be empty"):
         ChatMessage(ChatRole.USER, "   ")
+
+
+def test_local_missing_default_uses_installed_chat_model_only() -> None:
+    class LocalTransport(FakeTransport):
+        def get(self, url: str, *, timeout: float) -> JsonObject:
+            assert url.endswith("/tags")
+            return {"models": [{"name": "bge-m3:latest"}, {"name": "qwen3:14b"}]}
+
+        def post(self, url: str, payload: JsonObject, *, timeout: float) -> JsonObject:
+            self.post_calls.append((url, payload, timeout))
+            if payload["model"] != "qwen3:14b":
+                raise OllamaConnectionError("Ollama returned HTTP 404: model not found")
+            return self.response
+
+    transport = LocalTransport(completed_response(model="qwen3:14b"))
+    client = OllamaChatClient(transport=transport)
+    request = [ChatMessage(ChatRole.USER, "Media y mediana")]
+    assert client.chat(request).model == "qwen3:14b"
+    assert [payload["model"] for _, payload, _ in transport.post_calls] == [
+        DEFAULT_CHAT_MODEL,
+        "qwen3:14b",
+    ]
+    assert client.chat(request, model="bge-m3:latest").model == "qwen3:14b"
+    with pytest.raises(OllamaConnectionError):
+        client.chat(request, model="explicit-other-choice")
+    with pytest.raises(OllamaConnectionError):
+        OllamaChatClient(OllamaConfig(base_url="https://example.org"), transport).chat(request)
 
 
 @pytest.mark.parametrize("temperature", [-0.1, 2.1, float("inf"), float("nan")])

@@ -218,6 +218,28 @@ class AILearningStore:
                 (course_code, module_id, int(is_correct), now),
             )
 
+    def latest_practice_results(self, course_code: str) -> dict[str, bool]:
+        """Return the last offline answer per authored ID, across UI languages."""
+        rows = self._connection.execute(
+            """
+            SELECT question_id, is_correct
+            FROM (
+                SELECT question_id, is_correct, attempted_at, rowid AS seq,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY question_id ORDER BY attempted_at DESC, rowid DESC
+                       ) AS position
+                FROM assessment_attempts
+                WHERE course_code = ? AND question_id GLOB 'practice:?*:?*'
+            )
+            WHERE position = 1
+            ORDER BY attempted_at, seq
+            """,
+            (course_code,),
+        )
+        # Only the last attempt per translation crosses the SQLite boundary.
+        # The most recent translation wins for each practice:<locale>:<item_id>.
+        return {row["question_id"].split(":", 2)[2]: bool(row["is_correct"]) for row in rows}
+
     def module_performance(self, course_code: str) -> dict[str, tuple[int, int]]:
         rows = self._connection.execute(
             """

@@ -5,13 +5,23 @@ if (length(args) != 1L || !dir.exists(args[1])) {
   stop("Pass the EXERCISES directory as the only argument.")
 }
 root <- normalizePath(args[1])
+# Some Windows launchers redirect LOCALAPPDATA to an empty profile.
+# Keep configured paths first and only probe the matching R major.minor.
+if (.Platform$OS.type == "windows" && nzchar(Sys.getenv("USERPROFILE"))) {
+  series <- paste(R.version$major, sub("[.].*$", "", R.version$minor), sep = ".")
+  fallback <- file.path(Sys.getenv("USERPROFILE"), "AppData", "Local",
+                        "R", "win-library", series)
+  if (dir.exists(fallback)) .libPaths(c(.libPaths(), fallback))
+}
 packages <- c("MASS", "DAAG", "Mfuzz", "e1071", "Biobase", "matrixStats",
               "preprocessCore", "qvalue", "limma")
 ok <- TRUE
 cat(R.version.string, "\n")
 for (pkg in packages) {
-  loaded <- suppressPackageStartupMessages(requireNamespace(pkg, quietly = TRUE))
-  cat(pkg, if (loaded) as.character(packageVersion(pkg)) else "missing or not loadable", "\n")
+  installed <- length(find.package(pkg, quiet = TRUE)) > 0L
+  loaded <- installed && suppressPackageStartupMessages(requireNamespace(pkg, quietly = TRUE))
+  detail <- if (loaded) as.character(packageVersion(pkg)) else if (installed) "not loadable" else "missing"
+  cat(pkg, detail, "\n")
   ok <- ok && loaded
 }
 expected <- list(

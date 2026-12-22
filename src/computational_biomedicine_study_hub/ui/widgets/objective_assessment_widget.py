@@ -9,6 +9,7 @@ from time import monotonic
 from PySide6.QtCore import Signal, Slot
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -18,7 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...content.models import AssessmentItem
+from ...content.models import AssessmentItem, LearningObjective
 from ...content.objective_links import ObjectiveLinkCatalog
 from ...i18n import (
     DEFAULT_LOCALE,
@@ -94,8 +95,9 @@ class ObjectiveQuestionCard(QFrame):
         self._button_group.setExclusive(True)
         self._option_buttons: list[QRadioButton] = []
         for option in question.display_options:
-            button = QRadioButton(option.text)
+            button = QRadioButton(option.text.replace("&", "&&"))
             button.setObjectName("objectiveOption")
+            button.setToolTip(option.text)
             button.setProperty("answerId", option.option_id)
             button.setMinimumHeight(38)
             self._button_group.addButton(button)
@@ -274,6 +276,8 @@ class ObjectiveAssessmentWidget(QWidget):
         course_code: str = "",
         module_id: str = "",
         objective_links: ObjectiveLinkCatalog | None = None,
+        objectives: tuple[LearningObjective, ...] = (),
+        supplements: tuple[AssessmentItem, ...] = (),
         progress_recorder: ObjectiveAttemptRecorder | None = None,
         clock: Callable[[], float] = monotonic,
         parent: QWidget | None = None,
@@ -300,6 +304,34 @@ class ObjectiveAssessmentWidget(QWidget):
             bank,
             question_count=question_count,
         )
+        self._default_generator = self._generator
+        self._focus_bank = bank + supplements
+        self._selector = QComboBox()
+        self._selector.setObjectName("assessmentObjective")
+        self._selector.setMinimumContentsLength(12)
+        self._selector.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self._selector.addItem(
+            {
+                AppLocale.SPANISH_SPAIN: "Todo el módulo · elige un objetivo para practicarlo",
+                AppLocale.ENGLISH: "Whole module · select an objective for focused practice",
+                AppLocale.DANISH_DENMARK: "Hele modulet · vælg et læringsmål for at øve det",
+            }[locale],
+            "",
+        )
+        self._selector.setAccessibleName(self._selector.itemText(0))
+        if objective_links:
+            for objective in objectives:
+                if any(
+                    objective.objective_id in objective_links.objectives_for(item.item_id)
+                    for item in self._focus_bank
+                ):
+                    self._selector.addItem(objective.statement, objective.objective_id)
+        self._selector.currentIndexChanged.connect(self._change_focus)
+        self._focus_note = QLabel()
+        self._focus_note.setWordWrap(True)
+        self._focus_note.hide()
         self._results: dict[str, bool] = {}
         self._current_item_ids: tuple[str, ...] = ()
         self._question_cards: list[ObjectiveQuestionCard] = []
@@ -334,6 +366,9 @@ class ObjectiveAssessmentWidget(QWidget):
         header_layout.addWidget(self._score)
         header_layout.addWidget(self._new_session_button)
         layout.addWidget(header)
+        layout.addWidget(self._selector)
+        self._selector.setVisible(self._selector.count() > 1)
+        layout.addWidget(self._focus_note)
 
         self._cards_container = QWidget()
         self._cards_container.setObjectName("objectiveAssessmentCards")
@@ -362,6 +397,46 @@ class ObjectiveAssessmentWidget(QWidget):
 
         return self._score.text()
 
+    def focus_objective(self, objective_id: str) -> bool:
+        """Open an explicitly linked objective, keeping the general bank accessible."""
+        index = self._selector.findData(objective_id)
+        if index <= 0:
+            self._selector.setCurrentIndex(0)
+            return False
+        if self._selector.currentIndex() == index:
+            self.new_session()
+        else:
+            self._selector.setCurrentIndex(index)
+        return True
+
+    @Slot(int)
+    def _change_focus(self, index: int) -> None:
+        self._generator = self._default_generator
+        self._focus_note.hide()
+        if index > 0 and self._objective_links is not None:
+            objective = self._selector.itemData(index)
+            items = tuple(
+                item
+                for item in self._focus_bank
+                if objective in self._objective_links.objectives_for(item.item_id)
+            )
+            self._generator = ObjectiveSessionGenerator(
+                items, question_count=min(len(items), self._default_generator.question_count)
+            )
+            note = self._selector.itemText(index)
+            if len(items) == 1:
+                note += (
+                    "\n"
+                    + {
+                        AppLocale.SPANISH_SPAIN: "Solo hay una pregunta. Aplica la idea a otro caso y explica tu decisión sin mirar la solución.",
+                        AppLocale.ENGLISH: "Only one question. Apply the idea to another case and explain your choice without looking at the solution.",
+                        AppLocale.DANISH_DENMARK: "Kun ét spørgsmål. Brug idéen i en anden situation og begrund dit valg uden at se løsningen.",
+                    }[self._locale]
+                )
+            self._focus_note.setText(note)
+            self._focus_note.show()
+        self.new_session()
+
     @Slot()
     def new_session(self) -> None:
         """Replace the current session with a new non-identical random sample."""
@@ -385,7 +460,7 @@ class ObjectiveAssessmentWidget(QWidget):
                 course_code=self._course_code,
                 module_id=self._module_id,
                 objective_ids=objective_ids,
-                progress_recorder=self._progress_recorder,
+                progress_recorder=self._progress_recorder if objective_ids else None,
                 clock=self._clock,
             )
             card.answered.connect(self._record_result)

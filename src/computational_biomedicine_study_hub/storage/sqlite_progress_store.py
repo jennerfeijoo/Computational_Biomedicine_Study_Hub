@@ -8,6 +8,7 @@ its error-notebook state are saved atomically.
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from types import TracebackType
@@ -124,6 +125,20 @@ class SQLiteProgressStore:
                 if previous is None:
                     previous = self._get_mastery(*key)
                 state = update_mastery(previous, attempt)
+                if (
+                    previous is not None
+                    and attempt.is_correct
+                    and attempt.activity_type in {"multiple_choice", "true_false"}
+                    and self._recently_answered(attempt)
+                ):
+                    # Preserve the attempt, but rereading the same answer cannot
+                    # increase the estimate, the streak or the review interval.
+                    state = replace(
+                        state,
+                        mastery_score=previous.mastery_score,
+                        consecutive_correct=previous.consecutive_correct,
+                        next_review_at=max(attempt.attempted_at, previous.next_review_at),
+                    )
                 self._insert_attempt(attempt)
                 self._upsert_mastery(
                     state,
@@ -144,6 +159,27 @@ class SQLiteProgressStore:
                 )
         return tuple(states)
 
+    def _recently_answered(self, attempt: AttemptRecord) -> bool:
+        """One day between independent recalls of a given question in any language."""
+        return (
+            self._connection.execute(
+                """
+            SELECT 1 FROM attempts
+            WHERE course_code = ? AND module_id = ? AND objective_id = ? AND item_id = ?
+              AND julianday(attempted_at) > julianday(?) - 1
+            LIMIT 1
+            """,
+                (
+                    attempt.course_code,
+                    attempt.module_id,
+                    attempt.objective_id,
+                    attempt.item_id,
+                    attempt.attempted_at.isoformat(),
+                ),
+            ).fetchone()
+            is not None
+        )
+
     def get_attempt(self, attempt_id: str) -> AttemptRecord | None:
         """Return one attempt by stable ID."""
 
@@ -158,6 +194,29 @@ class SQLiteProgressStore:
         return {
             str(row[0]) for row in self._connection.execute("SELECT DISTINCT item_id FROM attempts")
         }
+
+    def spaced_recall_keys(self) -> set[tuple[str, str, str]]:
+        """Historical successes on distinct items 24 hours apart, without assistance.
+
+        Group by item before pairing to avoid a self-join over the full history.
+        No learner answers or free text leave SQLite.
+        """
+        rows = self._connection.execute(
+            """
+            WITH successes AS (
+                SELECT course_code, module_id, objective_id, item_id,
+                       MIN(julianday(attempted_at)) AS first_at,
+                       MAX(julianday(attempted_at)) AS last_at
+                FROM attempts
+                WHERE is_correct = 1 AND hints_used = 0 AND solution_revealed = 0
+                GROUP BY course_code, module_id, objective_id, item_id
+            )
+            SELECT DISTINCT a.course_code, a.module_id, a.objective_id
+            FROM successes a JOIN successes b USING (course_code, module_id, objective_id)
+            WHERE a.item_id != b.item_id AND b.last_at >= a.first_at + 1
+            """
+        )
+        return {(str(r[0]), str(r[1]), str(r[2])) for r in rows}
 
     def list_attempts(
         self,
@@ -182,7 +241,7 @@ class SQLiteProgressStore:
         query = "SELECT * FROM attempts"
         if clauses:
             query += " WHERE " + " AND ".join(clauses)
-        query += " ORDER BY attempted_at, attempt_id"
+        query += " ORDER BY julianday(attempted_at), attempt_id"
         rows = self._connection.execute(query, tuple(parameters)).fetchall()
         return tuple(self._attempt_from_row(row) for row in rows)
 
@@ -230,8 +289,8 @@ class SQLiteProgressStore:
 
         query = """
             SELECT * FROM mastery
-            WHERE next_review_at <= ?
-            ORDER BY next_review_at ASC, mastery_score ASC,
+            WHERE julianday(next_review_at) <= julianday(?)
+            ORDER BY julianday(next_review_at) ASC, mastery_score ASC,
                      course_code ASC, module_id ASC, objective_id ASC
         """
         parameters: tuple[object, ...]
@@ -584,7 +643,7 @@ class SQLiteProgressStore:
               AND module_id = ?
               AND item_id = ?
               AND resolved_at IS NULL
-              AND occurred_at <= ?
+              AND julianday(occurred_at) <= julianday(?)
             """,
             (
                 resolved_at.isoformat(),

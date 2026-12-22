@@ -465,12 +465,27 @@ LOCALIZED_MODULE_08_FILES_EXCEPTIONS = LocalizedLearningModule(
                 ("Calcular claves ausentes.", "Compute missing keys.", "Beregn manglende nøgler."),
                 ("Lanzarla con detalle.", "Raise it with detail.", "Kast den med detaljer."),
             ),
-            "class RecordSchemaError(ValueError):\n    pass\n\ndef validate_record(record):\n    missing = {'sample_id', 'value'} - record.keys()\n    if missing:\n        raise RecordSchemaError(f'missing keys: {sorted(missing)}')\n\nvalidate_record({'sample_id': 'S1', 'value': 2.0})",
-            "Sin excepción",
+            """class RecordSchemaError(ValueError):
+    pass
+
+def validate_record(record):
+    missing = {'sample_id', 'value'} - record.keys()
+    if missing:
+        raise RecordSchemaError(f'missing keys: {sorted(missing)}')
+
+records = [{'sample_id': 'S1', 'value': 2.0}, {'sample_id': 'S2'}]
+for record in records:
+    try:
+        validate_record(record)
+    except RecordSchemaError as error:
+        print(error)
+    else:
+        print('OK')""",
+            "OK\nmissing keys: ['value']",
             (
-                "La excepción comunica el concepto de error sin perder compatibilidad con ValueError.",
-                "The exception communicates the error concept while remaining a ValueError subtype.",
-                "Undtagelsen kommunikerer fejlbegrebet og er stadig en subtype af ValueError.",
+                "El primer registro pasa la validación. Al segundo le falta la clave value. Capturar solo RecordSchemaError permite que otros fallos se propaguen.",
+                "The first record passes validation. The second lacks the value key. Catching only RecordSchemaError allows other failures to propagate.",
+                "Den første post består valideringen. Den anden mangler nøglen value. Ved kun at fange RecordSchemaError lader vi andre fejl gå videre.",
             ),
         ),
     ),

@@ -78,7 +78,7 @@ def test_lab_can_opt_into_reference_comparison(qapp: QApplication) -> None:
 
     assert runner.requests[0].expected_output == "5"
     assert widget.reference_visible
-    assert "Ejecución completada" in widget.status_text
+    assert "la salida no coincide" in widget.status_text
 
 
 def test_lab_reset_restores_initial_workspace_and_clears_feedback(

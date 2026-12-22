@@ -179,14 +179,14 @@ _SPEC = StandardModuleSpec(
                     "dbinom returnerer massen ved et præcist antal succeser.",
                 ),
             ),
-            """probability <- dbinom(3, size = 5, prob = 0.2)
+            r"""probability <- dbinom(3, size = 5, prob = 0.2)
 cat(sprintf("P(X=3)=%.4f\n", probability))
 """,
-            "P(X=3)=0.2048",
+            "P(X=3)=0.0512",
             (
-                "El cálculo depende de que los cinco ensayos compartan p y sean independientes bajo el modelo.",
-                "The calculation depends on the five trials sharing p and being independent under the model.",
-                "Beregningen afhænger af at de fem forsøg deler p og er uafhængige under modellen.",
+                "Hay 10 formas de elegir tres éxitos en cinco ensayos independientes con la misma p. La probabilidad es 10 × 0,2³ × 0,8² = 0,0512.",
+                "There are 10 ways to choose three successes in five independent trials with the same p. The probability is 10 × 0.2³ × 0.8² = 0.0512.",
+                "Der er 10 måder at vælge tre succeser i fem uafhængige forsøg med samme p. Sandsynligheden er 10 × 0,2³ × 0,8² = 0,0512.",
             ),
         ),
         (

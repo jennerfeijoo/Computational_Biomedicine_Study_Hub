@@ -26,6 +26,7 @@ from ..i18n import (
 )
 from ..i18n.tutor_chat_copy import TutorChatCopyKey, tutor_chat_text
 from ..learning.mentor_context import build_module_mentor_context
+from ..learning.progress_service import LearningProgressService
 from ..storage import MentorJournalStore, SQLiteProgressStore
 from .assessment_registry import ASSESSMENT_REGISTRATIONS, AssessmentRegistration
 from .course_page_protocol import ModularCoursePageProtocol
@@ -73,6 +74,7 @@ class MainWindow(QMainWindow):
 
         self._settings = settings if settings is not None else QSettings()
         self._progress_store = progress_store
+        self._recorder = LearningProgressService(progress_store) if progress_store else None
         self._mentor_journal_store = (
             MentorJournalStore.for_progress_store(progress_store)
             if progress_store is not None
@@ -203,8 +205,12 @@ class MainWindow(QMainWindow):
             page = self._pages[key]
 
         if isinstance(page, HomePage):
+            spaced = None
+            if self._progress_store is not None:
+                self._answered.update(self._progress_store.attempted_item_ids())
+                spaced = self._progress_store.spaced_recall_keys()
             for card in page.findChildren(CourseCard):
-                card.update_coverage(self._answered)
+                card.update_coverage(self._answered, spaced)
         if isinstance(page, ReviewPage):
             page.refresh()
         if isinstance(page, LearningPathPage):
@@ -252,6 +258,7 @@ class MainWindow(QMainWindow):
 
         learning_path_page = LearningPathPage(self._progress_store, locale)
         learning_path_page.destination_requested.connect(self._open_learning_destination)
+        learning_path_page.objective_requested.connect(self._open_review_item)
 
         labs_page = ComputationalLabsPage(self._progress_store, locale)
         labs_page.mentor_requested.connect(self._show_floating_tutor)
@@ -299,11 +306,12 @@ class MainWindow(QMainWindow):
             self._stack.addWidget(page)
             if isinstance(page, ModularCoursePageProtocol):
                 module_id = str(self._settings.value(f"reading/{route}/module", ""))
-                if module_id and page.select_module_by_id(module_id):
+                restored = bool(module_id and page.select_module_by_id(module_id))
+                self._watch_reader(page)
+                if restored:
                     section = str(self._settings.value(f"reading/{route}/section", "0"))
                     if section in {"1", "2", "3", "4"}:
                         page.reader.select_section_index(int(section))
-                self._watch_reader(page)
                 selector = page.findChild(QComboBox, "courseModuleSelector")
                 if selector is not None:
                     selector.currentIndexChanged.connect(
@@ -313,6 +321,8 @@ class MainWindow(QMainWindow):
     def _watch_reader(self, page: ModularCoursePageProtocol) -> None:
         reader = page.reader
         if not reader.property("trackingCoverage"):
+            if self._recorder is not None:
+                reader.bind_progress(self._recorder)
             reader.bank_answered.connect(self._record_item)
             reader.setProperty("trackingCoverage", True)
 
@@ -394,9 +404,6 @@ class MainWindow(QMainWindow):
 
     def _persist_review_session(self) -> None:
         page = self._pages.get(RouteId.REVIEW.value)
-        if isinstance(page, HomePage):
-            for card in page.findChildren(CourseCard):
-                card.update_coverage(self._answered)
         if isinstance(page, ReviewPage):
             page.persist_active_session()
 
@@ -509,13 +516,12 @@ class MainWindow(QMainWindow):
     ) -> None:
         """Open the authored module and its assessment section for retrieval practice."""
 
-        del objective_id
         route = f"course/{course_code.casefold()}"
         self.navigate(route)
         page = self._modular_course_page(route)
         if page is None or not page.select_module_by_id(module_id):
             return
-        page.reader.select_section_index(4)
+        page.reader.focus_objective(objective_id)
 
     def _stored_route(self) -> str:
         value = str(

@@ -148,6 +148,7 @@ def test_mastered_course_routes_to_registered_assessment() -> None:
     assert recommendation.stage is StudyCycleStage.ASSESSMENT
     assert recommendation.destination.kind is LearningDestinationKind.ASSESSMENT
     assert recommendation.destination.assessment_id == "TEST.exam"
+    assert recommendation.mastery_ratio == 0.875
 
 
 def test_due_review_is_exposed_separately_from_course_progression() -> None:

@@ -8,9 +8,11 @@ import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass
+from io import StringIO
 from pathlib import Path
+from threading import Lock, Thread
 from time import monotonic
-from typing import Final, Protocol
+from typing import IO, Final, Protocol
 
 from .python_execution import ExecutionStatus, normalize_output
 
@@ -34,6 +36,16 @@ _FORBIDDEN_CALLS: Final = (
     "unz",
     "readLines",
     "writeLines",
+    "read.csv",
+    "read.csv2",
+    "read.delim",
+    "read.delim2",
+    "read.table",
+    "write.csv",
+    "write.csv2",
+    "write.table",
+    "write",
+    "sink",
     "source",
     "setwd",
     "getwd",
@@ -47,6 +59,7 @@ _FORBIDDEN_CALLS: Final = (
     "install.packages",
     "library",
     "require",
+    "requireNamespace",
     "dyn.load",
     "dyn.unload",
     "Sys.getenv",
@@ -119,11 +132,13 @@ class RExecutionResult:
 
     @property
     def output_matches(self) -> bool | None:
-        """Return output agreement when an expected result was supplied."""
+        """Only completed runs can match, even if a failed run printed the target."""
 
         if self.expected_output is None:
             return None
-        return normalize_output(self.stdout) == normalize_output(self.expected_output)
+        return self.status is ExecutionStatus.PASSED and normalize_output(
+            self.stdout
+        ) == normalize_output(self.expected_output)
 
 
 class RCodeRunner(Protocol):
@@ -185,6 +200,8 @@ def validate_r_source(source: str) -> None:
         raise RPolicyError("Backtick-based function lookup is not allowed in learning labs.")
     if "::" in view or ":::" in view:
         raise RPolicyError("Namespace access is not allowed in learning labs.")
+    if re.search(r"(?i)\bfile\s*=(?!=)", view):
+        raise RPolicyError("File output is not available in learning labs. Print results instead.")
     if _FORBIDDEN_PATTERN.search(view):
         raise RPolicyError(
             "The R source requests a blocked file, network, package or process capability."
@@ -204,9 +221,59 @@ def can_execute_r(source: str) -> bool:
 
 
 def find_rscript() -> str | None:
-    """Return the available Rscript executable, if one is on PATH."""
+    """Resolve the actual interpreter so a timeout also stops the R computation."""
 
-    return shutil.which("Rscript") or shutil.which("Rscript.exe")
+    path = shutil.which("Rscript") or shutil.which("Rscript.exe")
+    if path and os.name == "nt":
+        # R for Windows ships a bin launcher which spawns a second process.
+        # Killing the launcher alone leaves the R child holding the output pipes.
+        native = Path(path).parent / "x64" / "Rscript.exe"
+        if native.is_file():
+            return str(native)
+    return path
+
+
+def _read_limited(
+    process: subprocess.Popen[str], request: RExecutionRequest
+) -> tuple[str, str, bool]:
+    """Drain both pipes concurrently and stop R at the shared character limit."""
+
+    assert process.stdout is not None and process.stderr is not None
+    stdout, stderr = StringIO(), StringIO()
+    remaining = request.output_limit
+    overflow = False
+    lock = Lock()
+
+    def drain(stream: IO[str], output: StringIO) -> None:
+        nonlocal remaining, overflow
+        # TextIOWrapper buffers the pipe and decodes UTF-8 before we count.
+        # Reading one character also handles unbroken output without a newline.
+        while char := stream.read(1):
+            with lock:
+                if remaining == 0:
+                    if not overflow:
+                        overflow = True
+                        process.kill()
+                    return
+                output.write(char)
+                remaining -= 1
+
+    readers = (
+        Thread(target=drain, args=(process.stdout, stdout)),
+        Thread(target=drain, args=(process.stderr, stderr)),
+    )
+    for reader in readers:
+        reader.start()
+    try:
+        process.wait(timeout=request.timeout_seconds)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+        raise
+    finally:
+        for reader in readers:
+            reader.join()
+    return stdout.getvalue(), stderr.getvalue(), overflow
 
 
 class RSubprocessRunner:
@@ -252,19 +319,19 @@ class RSubprocessRunner:
                 int(getattr(subprocess, "CREATE_NO_WINDOW", 0)) if os.name == "nt" else 0
             )
             try:
-                completed = subprocess.run(
-                    [self._executable, "--vanilla", str(source_path)],
+                with subprocess.Popen(
+                    [self._executable, "--vanilla", "--encoding=UTF-8", str(source_path)],
                     cwd=directory,
                     stdin=subprocess.DEVNULL,
-                    capture_output=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
                     text=True,
                     encoding="utf-8",
                     errors="replace",
-                    timeout=request.timeout_seconds,
-                    check=False,
                     env=self._subprocess_environment(directory),
                     creationflags=creation_flags,
-                )
+                ) as process:
+                    stdout, stderr, overflow = _read_limited(process, request)
             except subprocess.TimeoutExpired:
                 return self._result(
                     ExecutionStatus.TIMED_OUT,
@@ -282,15 +349,9 @@ class RSubprocessRunner:
                     expected_output=request.expected_output,
                 )
 
-        stdout = completed.stdout
-        stderr = completed.stderr
-        if len(stdout) + len(stderr) > request.output_limit:
-            remaining = request.output_limit
-            stdout = stdout[:remaining]
-            remaining -= len(stdout)
-            stderr = stderr[: max(0, remaining)]
+        if overflow:
             status = ExecutionStatus.OUTPUT_LIMIT
-        elif completed.returncode != 0:
+        elif process.returncode != 0:
             status = ExecutionStatus.RUNTIME_ERROR
         elif request.expected_output is None:
             status = ExecutionStatus.PASSED
@@ -323,8 +384,11 @@ class RSubprocessRunner:
                 "R_PROFILE_USER": null_device,
                 "TEMP": directory,
                 "TMP": directory,
+                "TMPDIR": directory,
             }
         )
+        if os.name != "nt":
+            environment["LC_CTYPE"] = os.environ.get("LC_CTYPE") or "C.UTF-8"
         return environment
 
     @staticmethod

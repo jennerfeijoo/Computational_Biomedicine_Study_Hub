@@ -29,6 +29,7 @@ from ...learning.pathway import (
     LearningPathRecommendation,
     LearningPathSnapshot,
 )
+from ...learning.review_catalog import objective_descriptor
 from ...storage.sqlite_progress_store import SQLiteProgressStore
 from ..assessment_registry import ASSESSMENT_REGISTRATIONS
 
@@ -37,6 +38,7 @@ class LearningPathPage(QWidget):
     """Render deterministic recommendations and emit stable navigation targets."""
 
     destination_requested = Signal(str, str, int, str)
+    objective_requested = Signal(str, str, str)
 
     def __init__(
         self,
@@ -177,8 +179,17 @@ class LearningPathPage(QWidget):
         stage.setWordWrap(True)
         layout.addWidget(stage)
 
+        descriptor = None
         if recommendation.module_id is not None:
-            module = QLabel(recommendation.module_id)
+            if recommendation.objective_ids:
+                descriptor = objective_descriptor(
+                    recommendation.course_code,
+                    recommendation.module_id,
+                    recommendation.objective_ids[0],
+                    self._locale,
+                )
+            module = QLabel(descriptor.module_title if descriptor else recommendation.module_id)
+            module.setWordWrap(True)
             module.setProperty("semanticTone", "subtle")
             layout.addWidget(module)
 
@@ -204,6 +215,24 @@ class LearningPathPage(QWidget):
         )
         objectives.setProperty("semanticTone", "subtle")
         layout.addWidget(objectives)
+        if descriptor:
+            focus = QLabel(descriptor.statement)
+            focus.setObjectName("nextObjective")
+            focus.setWordWrap(True)
+            layout.addWidget(focus)
+            practice = QPushButton(
+                {
+                    AppLocale.SPANISH_SPAIN: "Practicar este objetivo",
+                    AppLocale.ENGLISH: "Practise this objective",
+                    AppLocale.DANISH_DENMARK: "Øv dette læringsmål",
+                }[self._locale]
+            )
+            practice.setObjectName("practiseObjective")
+            practice.setProperty("buttonRole", "secondary")
+            practice.clicked.connect(
+                lambda checked=False, key=descriptor.key: self.objective_requested.emit(*key)
+            )
+            layout.addWidget(practice)
         layout.addStretch(1)
 
         open_button = QPushButton(self._text(LearningPathCopyKey.OPEN))

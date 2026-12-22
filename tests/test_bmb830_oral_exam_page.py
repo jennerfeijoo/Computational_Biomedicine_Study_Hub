@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from PySide6.QtCore import QSettings
-from PySide6.QtWidgets import QComboBox, QLabel, QPlainTextEdit, QTextBrowser
+from PySide6.QtWidgets import QCheckBox, QComboBox, QLabel, QPlainTextEdit, QTextBrowser
 
 from computational_biomedicine_study_hub.i18n import AppLocale
 from computational_biomedicine_study_hub.integrations import (
@@ -292,8 +292,14 @@ def test_all_source_r_exercises_are_readable_and_figures_are_bundled(qtbot, tmp_
     assert selector is not None and reader is not None
     assert selector.count() == 47
     assert "read.table" in reader.toPlainText()
+    reveal = page.findChild(QCheckBox, "exerciseSolution")
+    assert reveal is not None and not reveal.isChecked()
+    assert "colSums(is.na(Data))" not in reader.toPlainText()
+    reveal.click()
     assert "colSums(is.na(Data))" in reader.toPlainText()
     selector.setCurrentIndex(46)
+    assert not reveal.isChecked()
+    reveal.click()
     assert "limma" in reader.toPlainText()
     assert "eBayes" in reader.toPlainText()
     assert not reader.openExternalLinks() and not reader.openLinks()

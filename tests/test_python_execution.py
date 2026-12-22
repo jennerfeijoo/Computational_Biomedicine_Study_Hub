@@ -131,6 +131,32 @@ def test_missing_interpreter_is_reported_as_runtime_error() -> None:
     assert "Unable to start" in result.stderr
 
 
+def test_exception_after_printing_expected_output_is_not_a_match() -> None:
+    result = PythonSubprocessRunner().run(PythonExecutionRequest("print(7)\n1/0", "7"))
+    assert result.status is ExecutionStatus.RUNTIME_ERROR
+    assert result.output_matches is False
+
+
+def test_all_editable_dm_examples_match_authored_outputs() -> None:
+    from computational_biomedicine_study_hub.i18n import AppLocale
+    from computational_biomedicine_study_hub.learning.module_catalog import modules_for_course
+    from computational_biomedicine_study_hub.learning.python_execution import can_execute_python
+
+    examples = {
+        (e.code, e.expected_output): (m.module_id, e.example_id)
+        for locale in AppLocale
+        for course in ("DM847", "DM857")
+        for m in modules_for_course(course, locale)
+        for e in m.worked_examples
+        if can_execute_python(e.code)
+    }
+    assert len(examples) >= 98
+    runner = PythonSubprocessRunner()
+    for (code, expected), identity in examples.items():
+        result = runner.run(PythonExecutionRequest(code, expected, timeout_seconds=10))
+        assert result.output_matches, (identity, result)
+
+
 def test_output_normalization_preserves_internal_content() -> None:
     assert normalize_output(" value  \nnext\n") == " value\nnext"
 
@@ -155,3 +181,22 @@ def test_runner_uses_the_active_python_interpreter_by_default() -> None:
 
     assert sys.executable
     assert result.status is ExecutionStatus.PASSED
+
+
+def test_isolated_python_preserves_scientific_and_localized_text() -> None:
+    label = "μg · concentración · øvelse · α ≤ 0.05"
+    result = PythonSubprocessRunner().run(PythonExecutionRequest(f"print({label!r})", label))
+    assert result.status is ExecutionStatus.PASSED, result.stderr
+    assert result.stdout == label + "\n"
+
+
+def test_python_output_budget_is_shared_with_traceback() -> None:
+    result = PythonSubprocessRunner().run(
+        PythonExecutionRequest("print('x' * 220)\n1/0", output_limit=256)
+    )
+    assert result.status is ExecutionStatus.RUNTIME_ERROR
+    assert len(result.stdout) + len(result.stderr) <= 256
+
+
+def test_deep_expression_is_rejected_without_crashing_the_editor() -> None:
+    assert not can_execute_python("1+" * 5000 + "1")

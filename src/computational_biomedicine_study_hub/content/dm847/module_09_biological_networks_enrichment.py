@@ -331,17 +331,23 @@ print(round(hypergeom_probability(100, 20, 10, 4), 5))
         for source, row in enumerate(adjacency):
             for target, probability in enumerate(row):
                 propagated[target] += scores[source] * probability
-        scores = [
+        updated = [
             restart * seed[index] + (1.0 - restart) * propagated[index]
             for index in range(len(scores))
         ]
+        change = sum(abs(a - b) for a, b in zip(updated, scores, strict=True))
+        scores = updated
+        if change < 1e-10:
+            break
+    else:
+        raise ValueError("Increase steps to reach convergence.")
     return scores
 
 
 transition = [[0.0, 1.0, 0.0], [0.5, 0.0, 0.5], [0.0, 1.0, 0.0]]
-print([round(value, 3) for value in random_walk_with_restart(transition, [1.0, 0.0, 0.0])])
+print([round(value, 4) for value in random_walk_with_restart(transition, [1.0, 0.0, 0.0])])
 """,
-            "[0.583, 0.292, 0.125]",
+            "[0.5125, 0.375, 0.1125]",
             (
                 "Los valores dependen de normalización, dirección y parámetro de reinicio.",
                 "Values depend on normalization, direction, and restart parameter.",

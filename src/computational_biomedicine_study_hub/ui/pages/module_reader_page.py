@@ -17,8 +17,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ...content.bank_links import bank_links_for_module, linked_supplements
 from ...content.models import AssessmentItem, ConceptBlock, LearningModule, WorkedExample
 from ...i18n import MessageKey, Translator, UiCopyKey, ui_text
+from ...learning.progress_service import ObjectiveAttemptRecorder
 from ...learning.python_execution import can_execute_python
 from ..widgets import GuidedPracticeWidget, ObjectiveAssessmentWidget, PythonLabWidget
 
@@ -52,6 +54,7 @@ class ModuleReaderPage(QWidget):
         parent: QWidget | None = None,
         *,
         objective_question_bank: tuple[AssessmentItem, ...] = (),
+        progress_recorder: ObjectiveAttemptRecorder | None = None,
         show_context_bar: bool = True,
         translator: Translator | None = None,
     ) -> None:
@@ -59,6 +62,7 @@ class ModuleReaderPage(QWidget):
         self.setObjectName("moduleReaderPage")
         self._module = module
         self._objective_question_bank = objective_question_bank
+        self._progress_recorder = progress_recorder
         self._translator = translator or Translator()
         self._section_cache: dict[int, QWidget] = {}
         self._tab_builders: tuple[tuple[MessageKey, Callable[[], QWidget]], ...] = (
@@ -254,6 +258,15 @@ class ModuleReaderPage(QWidget):
         layout.addStretch(1)
         return self._scroll_area(body, "modulePracticeScroll")
 
+    def bind_progress(self, recorder: ObjectiveAttemptRecorder) -> None:
+        """Bind this reader before a restored practice or assessment tab is built."""
+        self._progress_recorder = recorder
+
+    def focus_objective(self, objective_id: str) -> bool:
+        self.select_section_index(4)
+        widget = self._section_cache[4].findChild(ObjectiveAssessmentWidget)
+        return widget is not None and widget.focus_objective(objective_id)
+
     def _build_assessment_tab(self) -> QScrollArea:
         """Render only questions participating in the active evaluator."""
 
@@ -272,10 +285,17 @@ class ModuleReaderPage(QWidget):
                 "moduleSectionNotice",
             )
             layout.addWidget(notice)
+            links = bank_links_for_module(self._module.module_id)
             layout.addWidget(
                 ObjectiveAssessmentWidget(
                     self._objective_question_bank,
                     locale=self._translator.locale,
+                    course_code=self._module.course_code,
+                    module_id=self._module.module_id,
+                    objective_links=links,
+                    progress_recorder=self._progress_recorder if links else None,
+                    objectives=self._module.objectives,
+                    supplements=linked_supplements(self._module, self._translator.locale),
                 )
             )
 
@@ -307,6 +327,8 @@ class ModuleReaderPage(QWidget):
                     example.code,
                     example.expected_output,
                     locale=self._translator.locale,
+                    compare_output=True,
+                    timeout_seconds=5.0,
                 )
             )
         layout.addWidget(self._subheading(self._translator.text(MessageKey.MODULE_EXPLANATION)))

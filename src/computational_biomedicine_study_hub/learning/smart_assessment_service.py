@@ -7,7 +7,7 @@ from random import SystemRandom
 from typing import Any
 from uuid import uuid4
 
-from ..content.models import LearningModule, PracticeExercise
+from ..content.models import AssessmentItem, LearningModule, PracticeExercise
 from ..i18n import AppLocale
 from ..integrations.ollama_chat import ChatMessage, ChatRole
 from ..storage.ai_learning_store import GeneratedQuestion
@@ -44,25 +44,55 @@ class SmartAssessmentService(AIStudyService):
     """Generate mixed assessments one authored module at a time."""
 
     def practice_bank(
-        self, modules: tuple[LearningModule, ...], locale: AppLocale, *, count: int = 10
+        self, modules: tuple[LearningModule, ...], locale: AppLocale, *, count: int | None = None
     ) -> tuple[GeneratedQuestion, ...]:
-        """Mix authored items, keeping practice history separate from objective mastery."""
+        """Draw up to count distinct items. By default include every selected module.
+
+        Round-robin sampling redistributes slots when a bank is exhausted.
+        Only graded offline answers affect selection, never generated questions
+        or a learner's separate objective mastery estimates.
+        """
         if not modules or len({m.course_code for m in modules}) != 1:
             raise ValueError("Choose modules from one course.")
-        quotas = _allocate_quotas(max(1, count), modules, self.module_weights(modules))
-        now = datetime.now(UTC).isoformat()
-        result = []
+        course = modules[0].course_code
+        module_ids = dict.fromkeys(m.module_id for m in modules)
+        limit = max(10, len(module_ids)) if count is None else count
+        if limit < 1:
+            raise ValueError("Choose at least one question.")
+        history = self.store.latest_practice_results(course)
+
+        def priority(item: AssessmentItem) -> int:
+            outcome = history.get(item.item_id)
+            if outcome is None:
+                return 1
+            return 0 if outcome else 2
+
         rng = SystemRandom()
-        for module in modules:
-            bank = question_bank(module.module_id, module.course_code, locale)
-            for item in rng.sample(bank, min(len(bank), quotas[module.module_id])):
+        pools: dict[str, list[AssessmentItem]] = {}
+        for module_id in module_ids:
+            pool = list(question_bank(module_id, course, locale))
+            rng.shuffle(pool)
+            pool.sort(key=priority)
+            if pool:
+                pools[module_id] = pool
+
+        now = datetime.now(UTC).isoformat()
+        result: list[GeneratedQuestion] = []
+        while pools and len(result) < limit:
+            order = list(pools)
+            rng.shuffle(order)
+            order.sort(key=lambda key: priority(pools[key][-1]), reverse=True)
+            for module_id in order[: limit - len(result)]:
+                item = pools[module_id].pop()
+                if not pools[module_id]:
+                    del pools[module_id]
                 options = list(item.options)
                 rng.shuffle(options)
                 result.append(
                     GeneratedQuestion(
                         f"practice:{locale.value}:{item.item_id}",
-                        module.course_code,
-                        module.module_id,
+                        course,
+                        module_id,
                         "multiple_choice",
                         item.prompt,
                         tuple(options),
@@ -133,7 +163,7 @@ class SmartAssessmentService(AIStudyService):
             model=self.model,
             temperature=0.35,
             format_schema=QUESTION_SCHEMA,
-            num_ctx=32768,
+            num_ctx=16384,
             num_predict=3500,
         )
         payload = self._json(response.content)

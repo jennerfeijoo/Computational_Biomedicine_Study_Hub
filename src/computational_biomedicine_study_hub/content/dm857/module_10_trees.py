@@ -18,6 +18,18 @@ from .authoring import (
     tutor_support,
 )
 
+_INTEGER_TREE = """from dataclasses import dataclass
+
+@dataclass
+class Node:
+    value: int
+    left: 'Node | None' = None
+    right: 'Node | None' = None
+
+root = Node(4, Node(2), Node(6))
+
+"""
+
 LOCALIZED_MODULE_10_TREES = LocalizedLearningModule(
     course_code="DM857",
     module_id="dm857.m10",
@@ -424,9 +436,9 @@ LOCALIZED_MODULE_10_TREES = LocalizedLearningModule(
                 "Højde med kantkonvention",
             ),
             (
-                "Define altura(None)=-1 para que una hoja tenga altura 0.",
-                "Define height(None)=-1 so a leaf has height 0.",
-                "Definér height(None)=-1, så et blad har højde 0.",
+                "Compara la altura de un árbol vacío, una hoja y el árbol completo contando aristas.",
+                "Compare the heights of an empty tree, a leaf and the whole tree by counting edges.",
+                "Sammenlign højden af et tomt træ, et blad og hele træet ved at tælle kanter.",
             ),
             (
                 ("Retornar -1 para el vacío.", "Return -1 for empty.", "Returnér -1 for tomt."),
@@ -436,12 +448,18 @@ LOCALIZED_MODULE_10_TREES = LocalizedLearningModule(
                     "Tag én plus den største børnehøjde.",
                 ),
             ),
-            "def height(node):\n    if node is None:\n        return -1\n    return 1 + max(height(node.left), height(node.right))",
-            "Una hoja produce 0 / A leaf produces 0 / Et blad giver 0",
+            _INTEGER_TREE
+            + """def height(node):
+    if node is None:
+        return -1
+    return 1 + max(height(node.left), height(node.right))
+
+print(height(None), height(root.left), height(root))""",
+            "-1 0 1",
             (
-                "La convención evita una corrección especial para las hojas.",
-                "The convention avoids a special correction for leaves.",
-                "Konventionen undgår en særregel for blade.",
+                "El árbol vacío tiene altura −1 por convenio. La hoja suma una unidad y da 0. De la raíz a cada hoja hay una arista.",
+                "An empty tree has height −1 by convention. A leaf adds one to give 0. Each leaf is one edge from the root.",
+                "Et tomt træ har højden −1 efter konventionen. Et blad lægger én til og får højden 0. Fra roden til hvert blad er der én kant.",
             ),
         ),
         example(
@@ -468,12 +486,20 @@ LOCALIZED_MODULE_10_TREES = LocalizedLearningModule(
                     "Vælg præcis ét deltræ.",
                 ),
             ),
-            "def contains_bst(node, target):\n    while node is not None:\n        if target == node.value:\n            return True\n        node = node.left if target < node.value else node.right\n    return False",
-            "True o False / True or False / True eller False",
+            _INTEGER_TREE
+            + """def contains_bst(node, target):
+    while node is not None:
+        if target == node.value:
+            return True
+        node = node.left if target < node.value else node.right
+    return False
+
+print(contains_bst(root, 2), contains_bst(root, 7))""",
+            "True False",
             (
-                "El coste es proporcional a la altura si se conserva el orden.",
-                "Cost is proportional to height when ordering is preserved.",
-                "Omkostningen er proportional med højden, når ordenen bevares.",
+                "La búsqueda encuentra el 2 a la izquierda del 4. Al buscar el 7 pasa por el 6 y llega a un subárbol vacío. Si se respeta el orden, la búsqueda visita como máximo un nodo por nivel.",
+                "The search finds 2 to the left of 4. Searching for 7 passes through 6 and reaches an empty subtree. With the ordering invariant, the search visits at most one node per level.",
+                "Søgningen finder 2 til venstre for 4. Søgningen efter 7 går via 6 og når et tomt deltræ. Når ordningen er bevaret, besøger søgningen højst én node pr. niveau.",
             ),
         ),
     ),

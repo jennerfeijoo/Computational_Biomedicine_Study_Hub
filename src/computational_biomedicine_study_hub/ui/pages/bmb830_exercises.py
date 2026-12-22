@@ -70,7 +70,6 @@ class ExerciseReader(QWidget):
 
         self._solution = QCheckBox(self._text("Mostrar solución", "Show solution", "Vis løsning"))
         self._solution.setObjectName("exerciseSolution")
-        self._solution.setChecked(bool(settings.value(_PREFIX + "solutions", True, type=bool)))
         self._solution.toggled.connect(self._display)
         self._reviewed = QCheckBox(self._text("Revisado", "Reviewed", "Gennemgået"))
         self._reviewed.setObjectName("exerciseReviewed")
@@ -153,6 +152,10 @@ class ExerciseReader(QWidget):
 
     def _load(self) -> None:
         self._number = str(self._selector.currentData())
+        with QSignalBlocker(self._solution):
+            self._solution.setChecked(
+                bool(self._settings.value(_PREFIX + "solution/" + self._number, False, type=bool))
+            )
         self._settings.setValue(_PREFIX + "last", self._number)
         self._previous.setEnabled(self._selector.currentIndex() > 0)
         self._next.setEnabled(self._selector.currentIndex() + 1 < len(self._exercises))
@@ -170,7 +173,7 @@ class ExerciseReader(QWidget):
 
     def _display(self) -> None:
         show = self._solution.isChecked()
-        self._settings.setValue(_PREFIX + "solutions", show)
+        self._settings.setValue(_PREFIX + "solution/" + self._number, show)
         markup = self._exercises[self._selector.currentIndex()]["html"]
         prompt, separator, answer = markup.partition("CautionSolution")
         text = prompt.replace("TipCheckpoint", "<h3>Checkpoint</h3>")

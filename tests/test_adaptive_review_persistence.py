@@ -75,13 +75,13 @@ def _due_attempt() -> AttemptRecord:
         objective_id="m07.o6",
         item_id="seed-item",
         activity_type="multiple_choice",
-        answer="wrong",
-        is_correct=False,
+        answer="correct",
+        is_correct=True,
         confidence=ConfidenceLevel.HIGH,
         hints_used=0,
         response_time_ms=1000,
         solution_revealed=False,
-        attempted_at=_NOW - timedelta(days=2),
+        attempted_at=_NOW - timedelta(days=8),
     )
 
 

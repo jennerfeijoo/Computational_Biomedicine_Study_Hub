@@ -277,11 +277,13 @@ class LearningPathEngine:
         assessment_ids: frozenset[str],
     ) -> LearningPathRecommendation:
         plans = self._plans_by_course[course_code]
+        course_scores: list[float] = []
         for plan in plans:
             states = tuple(
                 self._mastery(progress, plan, objective_id) for objective_id in plan.objective_ids
             )
             available = tuple(state for state in states if state is not None)
+            course_scores.extend(state.mastery_score for state in available)
             ratio = self._mastery_ratio(states)
             if not available:
                 return self._module_recommendation(
@@ -357,7 +359,7 @@ class LearningPathEngine:
                 ),
                 module_id=None,
                 objective_ids=(),
-                mastery_ratio=1.0,
+                mastery_ratio=sum(course_scores) / len(course_scores),
             )
 
         final_plan = plans[-1]
@@ -367,7 +369,7 @@ class LearningPathEngine:
             RecommendationReason.TRANSFER_NEEDED,
             section_index=3,
             objective_ids=final_plan.objective_ids,
-            mastery_ratio=1.0,
+            mastery_ratio=sum(course_scores) / len(course_scores),
         )
 
     @staticmethod

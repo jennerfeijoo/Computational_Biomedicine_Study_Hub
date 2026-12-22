@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import UTC, datetime, timedelta
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -49,6 +50,77 @@ def _attempt(
 def test_attempt_requires_timezone_aware_timestamp() -> None:
     with pytest.raises(ValueError, match="timezone-aware"):
         _attempt("attempt-naive", attempted_at=datetime(2026, 7, 30, 12, 0))
+
+
+def test_immediate_recall_does_not_inflate_mastery_or_delay_review() -> None:
+    with SQLiteProgressStore(":memory:") as store:
+        first = store.record_and_update(_attempt("first"))
+        repeated = store.record_and_update(
+            _attempt("repeat", attempted_at=_NOW + timedelta(minutes=2))
+        )
+        assert repeated.mastery_score == first.mastery_score
+        assert repeated.consecutive_correct == first.consecutive_correct
+        assert repeated.next_review_at == first.next_review_at
+        assert repeated.attempts == 2
+        distinct = store.record_and_update(
+            replace(_attempt("distinct", attempted_at=_NOW + timedelta(minutes=3)), item_id="new")
+        )
+        assert distinct.mastery_score > repeated.mastery_score
+        delayed = store.record_and_update(
+            _attempt("delayed", attempted_at=_NOW + timedelta(days=1, minutes=2))
+        )
+        assert delayed.mastery_score > distinct.mastery_score
+        assert len(store.list_attempts()) == 4
+
+
+def test_due_dates_use_instants_across_utc_offsets() -> None:
+    with SQLiteProgressStore(":memory:") as store:
+        local = _NOW.astimezone(timezone(timedelta(hours=2)))
+        store.record_and_update(_attempt("local", is_correct=False, attempted_at=local))
+        assert not store.due_reviews(_NOW + timedelta(hours=23))
+        assert len(store.due_reviews(_NOW + timedelta(days=1))) == 1
+
+
+def test_spaced_recall_requires_distinct_items_time_and_no_help() -> None:
+    with SQLiteProgressStore(":memory:") as store:
+        seed = _attempt("first")
+        store.record_and_update(seed)
+        store.record_and_update(replace(_attempt("second"), item_id="other"))
+        store.record_and_update(
+            replace(
+                _attempt("hint", hints_used=1, attempted_at=_NOW + timedelta(days=2)),
+                item_id="assisted",
+            )
+        )
+        store.record_and_update(
+            replace(
+                _attempt("revealed", solution_revealed=True, attempted_at=_NOW + timedelta(days=3)),
+                item_id="revealed",
+            )
+        )
+        store.record_and_update(
+            replace(
+                _attempt("wrong", is_correct=False, attempted_at=_NOW + timedelta(days=4)),
+                item_id="wrong",
+            )
+        )
+        assert not store.spaced_recall_keys()
+        store.record_and_update(_attempt("delayed", attempted_at=_NOW + timedelta(days=5)))
+        assert store.spaced_recall_keys() == {(seed.course_code, seed.module_id, seed.objective_id)}
+
+
+def test_spaced_recall_never_combines_courses_or_repeats() -> None:
+    with SQLiteProgressStore(":memory:") as store:
+        store.record_and_update(_attempt("first"))
+        store.record_and_update(_attempt("same", attempted_at=_NOW + timedelta(days=2)))
+        store.record_and_update(
+            replace(
+                _attempt("elsewhere", attempted_at=_NOW + timedelta(days=3)),
+                course_code="OTHER",
+                item_id="different",
+            )
+        )
+        assert not store.spaced_recall_keys()
 
 
 def test_mastery_rewards_independent_high_confidence_recall() -> None:

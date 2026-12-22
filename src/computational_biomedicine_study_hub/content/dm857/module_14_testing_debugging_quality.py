@@ -550,16 +550,21 @@ def reverse_complement(sequence: str) -> str:
 
 
 def test_reverse_complement_is_an_involution() -> None:
+    assert reverse_complement("ACG") == "CGT"
     rng = Random(7)
     for length in range(1, 30):
         sequence = \"\".join(rng.choice(\"ACGT\") for _ in range(length))
         assert reverse_complement(reverse_complement(sequence)) == sequence
+
+
+test_reverse_complement_is_an_involution()
+print("OK")
 """,
-        "1 passed",
+        "OK",
         (
-            "El bucle representa una propiedad; una herramienta especializada puede ampliar y reducir casos.",
-            "The loop represents a property; a specialized tool can broaden and shrink cases.",
-            "Løkken repræsenterer en egenskab; et specialiseret værktøj kan udvide og minimere cases.",
+            "La función identidad también cumpliría la propiedad. El primer ejemplo descarta ese error. El programa imprime OK tras comprobar el ejemplo y 29 casos reproducibles.",
+            "The identity function would also satisfy the property. The first example rules out that mistake. The program prints OK after checking the example and 29 reproducible cases.",
+            "Identitetsfunktionen ville også opfylde egenskaben. Det første eksempel udelukker den fejl. Programmet udskriver OK efter at have kontrolleret eksemplet og 29 reproducerbare tilfælde.",
         ),
     ),
 )

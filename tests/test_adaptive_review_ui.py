@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton
@@ -92,11 +93,16 @@ def test_programming_review_keeps_retries_inside_one_session_activity(
 ) -> None:
     with SQLiteProgressStore(":memory:") as store:
         store.record_and_update(
-            _due_attempt(
-                "dm857-code-seed",
-                course_code="DM857",
-                module_id="dm857.m07",
-                objective_id="m07.o6",
+            replace(
+                _due_attempt(
+                    "dm857-code-seed",
+                    course_code="DM857",
+                    module_id="dm857.m07",
+                    objective_id="m07.o6",
+                ),
+                is_correct=True,
+                answer="correct",
+                attempted_at=_NOW - timedelta(days=8),
             )
         )
         page = ReviewPage(store, AppLocale.ENGLISH, clock=lambda: _NOW)
@@ -139,7 +145,9 @@ def test_programming_review_keeps_retries_inside_one_session_activity(
         assert widget.session.answered_count == 1
         assert widget.session.correct_count == 1
         assert widget.session.summary.programming_activities == 1
-        assert widget.summary_visible
+        # A linked conceptual question is now available after the challenge.
+        assert widget.session.current_question is not None
+        assert not widget.summary_visible
         saved = [
             attempt
             for attempt in store.list_attempts(
@@ -154,6 +162,17 @@ def test_programming_review_keeps_retries_inside_one_session_activity(
                 attempt.is_correct for attempt in saved if attempt.objective_id == objective_id
             ]
             assert objective_results == [False, True]
+        for _ in range(widget.session.target_questions):
+            if widget.summary_visible:
+                break
+            current_question = widget.session.current_question
+            card = widget.current_question_card
+            assert current_question is not None and card is not None
+            card.choose_option(current_question.question.item.correct_option_ids[0])
+            card.choose_confidence(ConfidenceLevel.MEDIUM)
+            card.check_answer()
+            next_button.click()
+        assert widget.summary_visible
         summary = widget.findChild(QLabel, "adaptiveReviewSummaryText")
         assert summary is not None
         assert "1 programming challenges" in summary.text()
@@ -180,7 +199,7 @@ def test_review_page_keeps_unmapped_due_objectives_in_the_module_queue(
                 "dm857-seed",
                 course_code="DM857",
                 module_id="dm857.m07",
-                objective_id="m07.o1",
+                objective_id="m07.retired",
             )
         )
         page = ReviewPage(store, AppLocale.ENGLISH, clock=lambda: _NOW)
@@ -192,5 +211,5 @@ def test_review_page_keeps_unmapped_due_objectives_in_the_module_queue(
         assert not start.isEnabled()
         assert page.due_count == 1
         assert page.pending_session is not None
-        assert page.pending_session.unsupported_keys == (("DM857", "dm857.m07", "m07.o1"),)
+        assert page.pending_session.unsupported_keys == (("DM857", "dm857.m07", "m07.retired"),)
         assert "module queue" in unavailable.text()

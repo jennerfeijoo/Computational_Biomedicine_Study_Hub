@@ -214,7 +214,7 @@ _SPEC = StandardModuleSpec(
                     "Skift derefter mellem overgang og emission.",
                 ),
             ),
-            """def joint_probability(\n    path: list[str], observations: list[str], initial: dict[str, float],\n    transitions: dict[str, dict[str, float]], emissions: dict[str, dict[str, float]],\n) -> float:\n    probability = initial[path[0]] * emissions[path[0]][observations[0]]\n    for previous, current, symbol in zip(path, path[1:], observations[1:], strict=True):\n        probability *= transitions[previous][current] * emissions[current][symbol]\n    return probability\n\n\ninitial = {\"H\": 0.5, \"L\": 0.5}\ntransitions = {\"H\": {\"H\": 0.7, \"L\": 0.3}, \"L\": {\"H\": 0.4, \"L\": 0.6}}\nemissions = {\"H\": {\"G\": 0.8, \"A\": 0.2}, \"L\": {\"G\": 0.3, \"A\": 0.7}}\nprint(round(joint_probability([\"H\", \"H\", \"L\"], [\"G\", \"G\", \"A\"], initial, transitions, emissions), 4))\n""",
+            """def joint_probability(\n    path: list[str], observations: list[str], initial: dict[str, float],\n    transitions: dict[str, dict[str, float]], emissions: dict[str, dict[str, float]],\n) -> float:\n    if not path or len(path) != len(observations):\n        raise ValueError("Provide one state per observation and at least one observation.")\n    probability = initial[path[0]] * emissions[path[0]][observations[0]]\n    for previous, current, symbol in zip(path[:-1], path[1:], observations[1:], strict=True):\n        probability *= transitions[previous][current] * emissions[current][symbol]\n    return probability\n\n\ninitial = {\"H\": 0.5, \"L\": 0.5}\ntransitions = {\"H\": {\"H\": 0.7, \"L\": 0.3}, \"L\": {\"H\": 0.4, \"L\": 0.6}}\nemissions = {\"H\": {\"G\": 0.8, \"A\": 0.2}, \"L\": {\"G\": 0.3, \"A\": 0.7}}\nprint(round(joint_probability([\"H\", \"H\", \"L\"], [\"G\", \"G\", \"A\"], initial, transitions, emissions), 4))\n""",
             "0.047",
             (
                 "Es la probabilidad de esa ruta concreta, no de todas las rutas compatibles.",
@@ -243,7 +243,7 @@ _SPEC = StandardModuleSpec(
                 ),
             ),
             """def forward_probability(observations, states, initial, transitions, emissions):\n    forward = {state: initial[state] * emissions[state][observations[0]] for state in states}\n    for symbol in observations[1:]:\n        forward = {\n            state: emissions[state][symbol]\n            * sum(previous_score * transitions[previous][state] for previous, previous_score in forward.items())\n            for state in states\n        }\n    return sum(forward.values())\n\n\nstates = (\"H\", \"L\")\ninitial = {\"H\": 0.5, \"L\": 0.5}\ntransitions = {\"H\": {\"H\": 0.7, \"L\": 0.3}, \"L\": {\"H\": 0.4, \"L\": 0.6}}\nemissions = {\"H\": {\"G\": 0.8, \"A\": 0.2}, \"L\": {\"G\": 0.3, \"A\": 0.7}}\nprint(round(forward_probability(\"GA\", states, initial, transitions, emissions), 4))\n""",
-            "0.22",
+            "0.215",
             (
                 "El resultado marginaliza las cuatro rutas de longitud dos.",
                 "The result marginalizes the four paths of length two.",
