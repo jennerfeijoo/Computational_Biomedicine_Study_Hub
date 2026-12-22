@@ -11,7 +11,7 @@ Abre **Abrir-Study-Hub.cmd** con doble clic. Consulta la [guía de Windows](GUIA
 ## Study workflows
 
 - Open any course from Home to resume the last module and section. Coverage counts distinct bank questions answered, independently from mastery.
-- Use the glossary and flashcards to review 294 localized concepts across 45 modules. Ollama can add cards to the local collection.
+- Use the glossary and flashcards to review localized concepts across 45 modules. Ollama can add cards to the local collection.
 - Under Assessments, all four course workflows remain available alongside mixed practice. Select one or more modules to sample the 940-question offline bank or use optional generation.
 - Under BMB830, switch between the [12 English oral questions and the 47 R exercises](docs/bmb830-exam-2026.md). The exercise viewer preserves the supplied solutions and 52 figures. It can hide solutions and save notes and review status per exercise.
 
@@ -24,7 +24,8 @@ Abre **Abrir-Study-Hub.cmd** con doble clic. Consulta la [guía de Windows](GUIA
   - Python foundations, control flow, functions, data structures, recursion, trees, abstract data types, object-oriented programming, scientific libraries, testing, debugging, and software quality
   - persistent five-milestone project-and-report preparation workflow
 - **DM847 — Introduction to Bioinformatics**
-  - 10 complete modules
+  - 10 modules with [nine oral topics and a pancreatic islet rehearsal](docs/dm847-oral-2026.md)
+  - Eight trilingual guided cases cover drift and HWE (M01), GWAS (M03), BLAST (M04), motif discovery (M08), network inference and enrichment (M09), single cells and classifiers (M10). These cases are separate from the graded bank.
   - molecular information, ontologies and databases, sequence scoring, pairwise alignment, hidden Markov models, suffix arrays and BWT, bacterial genetics, motif discovery, biological networks, and omics learning
   - persistent open-response and essay studio with one authored task per module
 
@@ -262,4 +263,4 @@ tests/              # Unit, content-integrity, localization, persistence, and UI
 
 ## Development status
 
-Active development. DM857 and DM847 provide complete authored course sequences, although additional executable practice remains desirable. BMB830 contains twelve complete modules covering foundations through an individual high-dimensional proteomics case. BMB831 is authored-course complete with nine modules covering advanced omics analysis, public-source workflow contracts, protein characterization, biological interpretation, publication appraisal, and a persistent individual English-report studio. Only official attendance certification and equivalence with private itslearning materials remain outside the application's evidence model. Course-wide export and automated profile backups remain under development.
+Active development. DM857 and DM847 provide authored course sequences. DM847 also needs independent coding practice and real-data validation before using it as a sole study resource. BMB830 contains twelve complete modules covering foundations through an individual high-dimensional proteomics case. BMB831 is authored-course complete with nine modules covering advanced omics analysis, public-source workflow contracts, protein characterization, biological interpretation, publication appraisal, and a persistent individual English-report studio. Only official attendance certification and equivalence with private itslearning materials remain outside the application's evidence model. Course-wide export and automated profile backups remain under development.

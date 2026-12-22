@@ -150,6 +150,7 @@ DM847_M01_OBJECTIVE_LINKS = ObjectiveLinkCatalog(
         _link("m01.p07", "m01.o5"),
         _link("m01.p08", "m01.o3"),
         _link("m01.bg.p01", "m01.bg.o1"),
+        _link("m01.oral-drift", "m01.o6"),
         # Complete authored assessment: MCQ 001-005 followed by true/false 011-015.
         _link("dm847.m01.assessment.001", "m01.o3"),
         _link("dm847.m01.assessment.002", "m01.o2"),
